@@ -1,0 +1,7 @@
+# Local CLI history/state
+.seele_jobs.json
+.seele_games.json
+
+# Python cache
+__pycache__/
+*.py[cod]

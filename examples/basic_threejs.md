@@ -20,7 +20,7 @@ Simple end-to-end flow with no reference files.
 python scripts/seele_client.py create \
   --prompt "A 2D top-down arcade-style game where the player pilots a small spaceship and must dodge incoming asteroids of varying sizes and speeds. Classic retro feel." \
   --engine threejs \
-  --model Seele01-flash \
+  --model Seele02-flash \
   --wait
 ```
 
@@ -28,7 +28,7 @@ python scripts/seele_client.py create \
 
 While `--wait` is blocking, the agent reports progress to the user periodically (it can observe `stderr` lines from the CLI, or check back in manually with `status` if preferred). Example mid-flight message:
 
-> "Still generating — currently on *"composing scene"*. I'll ping you the moment it's done."
+> "Still generating — currently on *composing scene*. I'll ping you the moment it's done."
 
 ## When it finishes
 
@@ -39,11 +39,21 @@ The CLI returns (abbreviated):
   "ok": true,
   "status": "finished",
   "data": {
-    "game_id": "canvas_game_abc",
-    "game_title": "Asteroid Dodger",
-    "generation_status": "finished",
+    "job_id": "job_abc",
+    "status": "finished",
     "summary": "A retro top-down arcade game...",
-    "preview_url": "https://seeles.ai/game/generation/canvas_game_abc"
+    "total_koin": 12,
+    "meta": {
+      "platform_url": "https://seeles.ai/.../job_abc"
+    },
+    "artifacts": [
+      {
+        "name": "Asteroid Dodger",
+        "description": "Playable web build",
+        "urls": ["https://seeles.ai/artifacts/job_abc/play"]
+      }
+    ],
+    "artifact_urls": ["https://seeles.ai/artifacts/job_abc/play"]
   }
 }
 ```
@@ -54,6 +64,7 @@ The CLI returns (abbreviated):
 >
 > A retro top-down arcade game where you pilot a ship through a field of oncoming asteroids.
 >
-> 🎮 Play it: https://seeles.ai/game/generation/canvas_game_abc
+> 🔎 Platform page: https://seeles.ai/.../job_abc
+> 🎮 Play/build artifact: https://seeles.ai/artifacts/job_abc/play
 >
 > Try it out — if you want to tweak anything (enemy speed, controls, visuals), just say so.
