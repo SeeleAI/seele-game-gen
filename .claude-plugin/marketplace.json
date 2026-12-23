@@ -1,0 +1,12 @@
+{
+  "name": "seele",
+  "owner": { "name": "Seele AI", "url": "https://www.seeles.ai" },
+  "description": "Plugins from Seele AI.",
+  "plugins": [
+    {
+      "name": "seele",
+      "source": "./",
+      "description": "Make playable games, 3D assets, images and videos from a description with Seele."
+    }
+  ]
+}

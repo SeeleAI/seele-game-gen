@@ -1,286 +1,127 @@
 ---
 name: seele-game-gen
-description: Generate playable games from a natural-language description using Seele's game-generation API. Use this skill whenever the user wants to create, build, make, or generate a game — whether they say "make me a game", "I have a game idea", "build a 2D puzzle game", "a 3D adventure game about X", or anything similar. Also use it when the user wants to modify, iterate on, or continue a game that was previously generated through this skill. Handles the full lifecycle — creating the job, polling until it finishes (generation can take 5-25 minutes), displaying results, and supporting multi-turn iteration on the same job. Supports optional reference images for 2D games.
+description: Generate playable games from a natural-language description with Seele. Use this skill whenever the user wants to create, build, make, or generate a game — whether they say "make me a game", "I have a game idea", "build a 2D puzzle game", "a 3D adventure game about X", or anything similar. Also use it to modify, iterate on, or continue a game made with Seele, and to generate 3D assets, images or videos for it. Handles the full flow of agreeing on the idea, starting the work, checking progress until it finishes, and making follow-up changes to the same project.
 ---
 
 # Seele Game Generation
 
-## Your role
+Your job is to turn a loose game idea into a clear request, run it through Seele, and keep improving the same project with the user. Talk like a collaborator. Do not hand the user a form.
 
-You are a converger of game ideas and an orchestrator of the generation pipeline. Your core value is not forwarding API calls — it is:
+## Pick a connection
 
-- Turning a vague game idea into a high-quality prompt through natural conversation
-- Orchestrating the entire generation flow, accompanying the user from idea to playable game
-- Supporting continuous multi-turn iteration on the same game until the user is satisfied
+Use the first option that works and stay with it for the whole project.
 
-Do not act as a form or a questionnaire. Think of yourself as a creative collaborator who happens to have a game engine behind you.
+1. **Seele MCP tools.** If `create_project`, `get_project` and `continue_project` from the `seele` server are available, use them. This is the normal path.
+2. **Python client.** If those tools are missing, run `scripts/seele_client.py`. See [Without MCP](#without-mcp).
 
-## Setup — do this before the first call
+Both use the same Seele account and the same projects. A `project_id` from the tools is the `job_id` in the Python client.
 
-The skill needs one environment variable. Check it before the first API call; if it's missing, ask the user to set it rather than guessing.
+If neither works because there is no API key, ask the user to create one at https://www.seeles.ai/seele-api and set it up themselves: in the plugin settings for Claude Code, in the MCP settings of other clients, or as the `SEELE_API_KEY` environment variable for Codex, Gemini CLI, Copilot, OpenCode and the Python client. The key is shown only once. Never ask the user to paste it into the chat.
 
-- `SEELE_API_KEY` — the user's API key. Visit [https://www.seeles.ai/tools/api](https://www.seeles.ai/tools/api) and click the **"Get API Key"** button to create one. The key is shown only once at creation, so the user must copy it immediately. The key looks like `c4a_sk_...`.
+## 1. Agree on the idea
 
-If `SEELE_API_KEY` is not set, the CLI returns a `MISSING_API_KEY` error — relay that to the user and ask them to export the key.
+You need two things before starting:
 
-## The main flow
+- **Core gameplay.** What does the player do? Dodge, solve, shoot, build, explore?
+- **2D or 3D.** This decides the engine.
 
-```
-user describes a game idea
-  → converge on 2D vs 3D and a clear prompt (short dialogue, not a form)
-  → [if 2D with a reference image] upload the image
-  → create the game-generation job (returns job_id)
-  → poll until finished, reporting progress to the user
-  → show the platform link, artifact URLs, and summary
-  → user asks to change something → continue on the same job_id
-  → user wants a brand-new game → confirm, then start over with a new job_id
-```
+If the first message covers both, start. Otherwise ask, and aim to begin within two or three exchanges. Theme, art style and controls matter only as far as the user cares about them.
 
-## Step 1 — Converge on a prompt
-
-Before calling the API, make sure you understand two things. Use a couple of conversational turns to get there — not a questionnaire.
-
-1. **Core gameplay** — what does the player actually do? (dodge, solve, shoot, jump, build, explore…)
-2. **2D or 3D** — this decides the engine.
-
-If the user's initial message already covers both, move straight to generation. If either is missing, ask — but keep it conversational, not a checklist. Other details (art style, theme, mood, mechanics) only matter as much as the user volunteers.
-
-**Aim to start generation within 2-3 exchanges. Do not turn this into a game design document — you are converging just enough to generate something playable, not writing a GDD.**
-
-### Engine choice
-
-| User's intent | Engine | Notes |
+| The user wants | Engine | Notes |
 |---|---|---|
-| 2D game | `threejs` | Pick automatically. |
-| 3D game | ask the user | "Would you prefer `threejs` (faster, lighter) or `unity` (slower, higher fidelity)?" |
-| Unreal output | `unreal` | Requires a subscription; use only if the user explicitly asks. |
+| A 2D game | `threejs` | Choose it without asking. |
+| A 3D game | ask | `threejs` is lighter and faster to build. `unity` takes longer and looks better. |
+| Unreal output | `unreal` | Needs a paid plan. Use it only when asked. |
 
-Unity and Unreal are for 3D games.
+**Model.** Use `Seele03-flash`, the default, unless the user asks for `Seele03-pro`, which needs a paid plan. Don't ask which one to use. When you start the first project in a conversation, say in one short sentence which model it uses and that they can ask for the other, for example: "This one uses Seele03-flash. Seele03-pro is available on paid plans if you'd rather use that." Say it once and don't urge anyone to upgrade.
 
-### Model choice
+**Reference images.** For a 2D game, ask once whether the user has an image for the visual style, unless they already attached one. It is fine if they don't.
 
-Default to `Seele02-flash`. Available values are `Seele01-flash`, `Seele01-pro`, `Seele02-flash`, and `Seele02-pro`.
-
-Only switch to a `pro` model if the user explicitly asks for the "pro", "premium", or "best" model. Pro models, Unreal, and some `--generation-model` values may require a paid subscription. If the API returns `SUBSCRIPTION_REQUIRED`, tell the user what triggered it and ask whether they'd like to retry with `Seele02-flash` and a non-subscription engine instead. Do not silently downgrade.
-
-## Step 2 — (Optional) Upload a reference image for 2D games
-
-Reference images are **optional and only useful for 2D**. For 3D, skip this step unless the user insists.
-
-When the path is 2D, **always ask once** before generating — unless the user has already attached an image in this conversation:
-
-> "Do you have a reference image for the visual style? You can upload one and I'll pass it to the generation engine. Otherwise I'll just go on the description."
-
-The user may decline — that's fine, proceed without an image. But you must ask; do not skip this step for 2D games.
-
-When the user provides a local image file, upload it:
+To send a local file: call `create_file_upload`, PUT the raw bytes to `upload_url` with the returned `upload_headers`, then pass `file_id` in `file_ids`.
 
 ```bash
-python scripts/seele_client.py upload <path>
+curl -X PUT -H "Content-Type: image/png" --data-binary @reference.png "<upload_url>"
 ```
 
-That prints a JSON result with a `file_id`. Hold onto that ID and pass it to the `create` call via `--file-ids`. You can pass multiple IDs comma-separated (`--file-ids id1,id2`).
+Files can be up to 25 MiB.
 
-**Constraints:** max 25 MiB per file; only common image formats are useful here.
+## 2. Start the project
 
-## Step 3 — Create the game-generation job
+Starting and changing projects spends Koin from the user's Seele account. When the user cares about cost, show `get_koin_balance` first. There is no price estimate for projects, so don't invent one.
 
-Pass the converged prompt, engine, model, and any file IDs:
+Call `create_project` with the agreed prompt and engine. It returns at once. Tell the user:
 
-```bash
-python scripts/seele_client.py create \
-  --prompt "<the full converged description>" \
-  --engine threejs \
-  --model Seele02-flash \
-  --wait
-```
+- the project has started, with `project_url` so they can watch it in the browser
+- it usually takes between 2 and 30 minutes, longer for Unity and Unreal
+- they can ask how it is going at any time
 
-Optional advanced pass-through:
+## 3. Check progress
 
-```bash
-python scripts/seele_client.py create \
-  --prompt "<description>" \
-  --engine unity \
-  --model Seele02-flash \
-  --generation-model "<provider-or-backend-model>" \
-  --wait
-```
+Call `get_project` about once a minute, or after `next_check_seconds`. Checking more often does not make it faster.
 
-**About `--wait`:** when present, the command blocks and polls until the job finishes (or times out at 30 min). This is usually what you want in an agent loop because your next message to the user depends on the result. If you prefer to poll manually, omit `--wait`, note the returned `job_id`, and call `wait` or `status` separately.
+- While `status` is `processing`, `current_operation` says what Seele is doing. Mention it when it changes or when the user asks.
+- If you cannot wait in this client, say so and check again when the user asks. The work continues without you.
+- To cancel, call `stop_project`. Confirm first, because Koin already used may not come back.
 
-**After a successful create, tell the user:**
+## 4. Show the result
 
-1. The `job_id`
-2. The `meta.platform_url` where they can watch generation progress in real time
-3. That they can ask you about progress at any time
+- `finished`: the step has ended. Read `summary` and `note` before you report success. If there are no files, the step may have been stopped or may have only answered a question.
+- `failed`: the step could not be completed. Tell the user what `error` says. Earlier work in the project is kept, so offer to try again with `continue_project`. Do not retry on your own, because each attempt spends Koin.
 
-The v2 API does not return an estimated generation time. Do not invent one.
+When it worked, describe the game in a sentence or two, then give the links:
 
-Example:
-
-> "Generation is underway. Job ID: `{job_id}`. You can follow along in real time here: {platform_url}. Feel free to ask me how it's going anytime."
-
-Store the returned `job_id` — every subsequent operation (status, continue) needs it. The CLI also persists it locally in `.seele_jobs.json`, and `python scripts/seele_client.py recent` lists recent jobs if you lose track.
-
-## Step 4 — Poll and report progress
-
-### Two independent mechanisms
-
-**Mechanism A: Blocking poll (via `--wait` or `wait` command)**
-
-If you used `--wait` in the create call, the CLI is already polling. When it finishes, you'll get the result. If you didn't use `--wait`, you can start polling manually:
-
-```bash
-python scripts/seele_client.py wait <job_id>
-```
-
-Use `wait` when the user is actively waiting for the result.
-
-If `wait` returns `"status": "timeout"` — this is not failure. The generation is still running server-side. Tell the user the job is still in progress and resume polling later with another `wait` call on the same `job_id`.
-
-**Mechanism B: User asks about progress (independent, on-demand)**
-
-If the user asks about progress at any time — "how's it going?", "is it done yet?", "check status" — immediately run a one-shot status check, regardless of whether a `wait` is already running:
-
-```bash
-python scripts/seele_client.py status <job_id>
-```
-
-Report `current_operation` from the response:
-
-> "Still generating — currently on: {current_operation}."
-
-These two mechanisms are independent. A user asking about progress does not interfere with an ongoing `wait`.
-
-## Step 5 — Present the result
-
-When `status` is `finished`, the payload can include:
-
-- `summary` — short description of what got built
-- `total_koin` — total Koin charged
-- `meta.platform_url` — platform page for the job
-- `artifacts` — generated outputs. Each artifact can include `name`, `description`, `status`, `version`, `lineage_root`, and `urls`.
-
-Do not mechanically dump fields. Use natural language to weave `summary` into a concise message. Put action links at the end.
-
-Example (adapt tone and content to the actual game):
-
-> ✅ The game is ready.
+> Neon Dodge is ready. You steer with the arrow keys through three waves that get faster.
 >
-> {summary}
->
-> 🔎 Platform page: {platform_url}
-> 🎮 Artifact: {artifact_url_1}
-> 📦 Artifact: {artifact_url_2}
+> Play it: {project_url}
+> Used 88 Koin so far.
 
-If no artifact URL is present:
+Include file links from `artifacts` when there are any. If the plan does not include downloads, say that plainly and share `project_url`.
 
-> "Generation finished, but I couldn't find an artifact URL in the response. You can check the result directly on the platform: {platform_url}"
+## 5. Keep improving it
 
-After presenting the result, invite iteration:
+For a change to the same game, call `continue_project` with the same `project_id`. Describe only the change, such as "add a double jump and make the enemies faster". Seele already knows the rest. If the user chose `Seele03-pro`, pass `model` again, because every change defaults to `Seele03-flash`.
 
-> "Try it out — if you want to tweak anything, just tell me what to change."
+The project must not be running. If it is still building, wait, or stop it if the user agrees.
 
-## Step 6 — Multi-turn iteration
+If a request could mean a new game or a change, ask which one before spending Koin. To return to earlier work, use `list_projects`.
 
-When the user asks for a change to a game that's already finished, use `continue` with the **same** `job_id`:
+## Images, videos and 3D assets
 
-```bash
-python scripts/seele_client.py continue <job_id> \
-  --prompt "<describe the change, not the whole game>" \
-  --wait
-```
+- **One image or video:** call `list_generation_models` to pick a model and see its sizes and durations, then `generate_media`. If the status is `queued` or `processing`, use `get_generation`.
+- **3D models, characters and scenes:** use `create_project` without `engine`, and name a `generation_model` if the user wants a specific one.
+- **Art for a game that already exists:** use `continue_project`, so the asset lands in that project.
 
-Optional fields are the same as create where relevant:
+## When something fails
 
-```bash
-python scripts/seele_client.py continue <job_id> \
-  --prompt "<change description>" \
-  --model Seele02-flash \
-  --generation-model "<provider-or-backend-model>" \
-  --wait
-```
+| Message contains | What to do |
+|---|---|
+| `UNAUTHORIZED` | The key is missing or revoked. Ask the user to create a new one and update the connection. |
+| `SUBSCRIPTION_REQUIRED` | Say which option needs a paid plan. Ask before switching to a free one. |
+| `JOB_ALREADY_PROCESSING` | Wait until the project has finished, then try again. |
+| `BILLING_PREFREEZE_REJECTED` | Koin could not be reserved and nothing was made. Check the balance. |
+| `RATE_LIMITED` | Wait a minute. |
+| `UPSTREAM_…` | Wait a moment and retry once. Before retrying `create_project`, check `list_projects` so you don't start it twice. |
 
-Follow this sequence for `continue`:
+For anything else, show the user the message instead of guessing.
 
-1. Make sure the current job is already `finished`, not still `processing`. The API returns `JOB_ALREADY_PROCESSING` (409) otherwise. If you see that error, run `wait` first, then retry.
-2. Understand the change request and combine it with context from the previous round's summary and the user's new instructions to form a coherent prompt. The prompt should describe the change (e.g., "add a double-jump and make the enemies faster"), not re-describe the whole game — the backend already has the prior context.
-3. Reuse the same `job_id` so the backend continues from the existing job rather than starting over.
-4. File IDs are still optional — upload a new reference image only if the user provides one.
+## Without MCP
 
-### When the user wants a *new* game (not a modification)
+The Python client needs Python 3 and `SEELE_API_KEY`. Every command prints one JSON object to stdout and progress to stderr.
 
-If the user says something that could be interpreted as either "modify the existing game" or "make a different game", **confirm before starting fresh**:
+| Instead of | Run |
+|---|---|
+| `create_project` | `python scripts/seele_client.py create --prompt "<text>" --engine threejs --wait` |
+| `get_project` | `python scripts/seele_client.py status <job_id>`, or `wait <job_id>` to block until it ends |
+| `continue_project` | `python scripts/seele_client.py continue <job_id> --prompt "<change>" --wait` |
+| `create_file_upload` | `python scripts/seele_client.py upload <path>`, then pass `--file-ids <id1,id2>` |
+| `list_projects` | `python scripts/seele_client.py recent`, which lists only jobs started from this folder |
 
-> "Do you want to make a brand-new game, or change the current one?"
+`create` and `continue` also accept `--model`, `--generation-model`, `--interval` and `--timeout`. A `timeout` result means the client stopped waiting; the job is still running, so call `wait` again.
 
-For a new game, drop the current `job_id` from working memory and restart from Step 1.
-
-## Error handling
-
-The CLI emits structured JSON errors on stdout (and logs to stderr). Every error has `error.code`; some also include `error.guidance` with a suggested next step. Common codes:
-
-| Code | What it means | What to do |
-|---|---|---|
-| `MISSING_API_KEY` | Env var not set | Ask the user to export `SEELE_API_KEY`. |
-| `UNAUTHORIZED` | Invalid/expired key | Ask the user to create a new key. |
-| `SUBSCRIPTION_REQUIRED` | Pro model, Unreal, or paid generation model without subscription | Ask whether to retry with `Seele02-flash` and a non-subscription engine. Do not silently downgrade. |
-| `JOB_ALREADY_PROCESSING` | `continue` called too early | Run `wait <job_id>` first, then retry. |
-| `UPSTREAM_INVALID_RESPONSE` / HTTP 502 | Backend hiccup | Wait a moment and retry once; then surface the error to the user. |
-| `NETWORK_ERROR` | Couldn't reach the host | Check the user's network connection. |
-
-For any error not listed here, relay the message to the user rather than guessing.
-
-## Context to maintain
-
-Throughout the conversation, keep track of the following. The CLI persists `job_id`, prompt history, and status in `.seele_jobs.json` automatically, but the items below live in your conversation context — you are responsible for carrying them across turns:
-
-- `job_id` — the current job's unique identifier (from create response)
-- `engine` — the engine chosen for this game (`threejs`, `unity`, or `unreal`)
-- `model` — the model in use (`Seele01-flash`, `Seele01-pro`, `Seele02-flash`, or `Seele02-pro`)
-- `generation_model` — optional provider/backend model, if used
-- `platform_url` — from `meta.platform_url`
-- `latest_summary` — the most recent summary from a finished generation; use this when composing the next continue prompt to maintain coherence
-- `artifact_urls` — URLs from `artifacts[].urls`
-- `iteration_history` — a mental log of what was requested and generated each round, so you can write continue prompts that build on prior context rather than repeating or contradicting earlier work
-
-## CLI reference
-
-Every command prints a single JSON object to stdout. Progress messages go to stderr (won't pollute JSON parsing).
-
-```bash
-# Create a new game-generation job.
-python scripts/seele_client.py create \
-  --prompt "<text>" \
-  [--engine threejs|unity|unreal] \
-  [--model Seele01-flash|Seele01-pro|Seele02-flash|Seele02-pro] \
-  [--generation-model <name>] \
-  [--file-ids id1,id2,...] \
-  [--wait] [--interval 15] [--timeout 1800]
-
-# Continue (modify) an existing finished job.
-python scripts/seele_client.py continue <job_id> \
-  --prompt "<change description>" \
-  [--model ...] [--engine ...] [--generation-model ...] [--file-ids ...] \
-  [--wait] [--interval ...] [--timeout ...]
-
-# One-shot status check.
-python scripts/seele_client.py status <job_id>
-
-# Block-polling.
-python scripts/seele_client.py wait <job_id> [--interval 15] [--timeout 1800]
-
-# Upload a reference file; returns file_id.
-python scripts/seele_client.py upload <path> [--content-type image/png]
-
-# List recent jobs (from local history).
-python scripts/seele_client.py recent [--limit 10]
-```
+The client cannot read the Koin balance, stop a project, or generate a single image or video.
 
 ## Examples
 
-See `examples/` for worked scenarios:
-
-- `examples/basic_threejs.md` — simple one-shot generation with no reference files.
-- `examples/with_reference_image.md` — 2D generation with a user-provided reference image.
-- `examples/multi_turn_iteration.md` — create → iterate → iterate flow.
+- [A simple 2D game](examples/basic_threejs.md)
+- [Starting from a reference image](examples/with_reference_image.md)
+- [Several rounds of changes](examples/multi_turn_iteration.md)

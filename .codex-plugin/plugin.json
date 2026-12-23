@@ -1,0 +1,27 @@
+{
+  "name": "seele",
+  "version": "1.0.0",
+  "description": "Make playable games, 3D assets, images and videos from a description with Seele.",
+  "author": { "name": "Seele AI", "url": "https://www.seeles.ai" },
+  "homepage": "https://www.seeles.ai/mcp",
+  "repository": "https://github.com/SeeleAI/seele-game-gen",
+  "license": "MIT",
+  "keywords": ["game", "game-development", "threejs", "unity", "unreal", "3d", "mcp"],
+  "skills": "./",
+  "mcpServers": "./.codex-plugin/mcp.json",
+  "interface": {
+    "displayName": "Seele",
+    "shortDescription": "Make playable games from a description",
+    "longDescription": "Describe a game and Seele builds a playable version with three.js, Unity or Unreal. Keep changing the same project in conversation, or generate 3D assets, images and videos for it.",
+    "developerName": "Seele AI",
+    "category": "Design",
+    "websiteURL": "https://www.seeles.ai/mcp",
+    "privacyPolicyURL": "https://www.seeles.ai/privacy-policy",
+    "termsOfServiceURL": "https://www.seeles.ai/terms-of-service",
+    "defaultPrompt": [
+      "Make a 2D neon dodge game I can play in the browser",
+      "Make the enemies faster and add a double jump",
+      "Show my recent Seele projects"
+    ]
+  }
+}

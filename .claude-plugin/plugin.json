@@ -1,0 +1,28 @@
+{
+  "name": "seele",
+  "displayName": "Seele",
+  "version": "1.0.0",
+  "description": "Make playable games, 3D assets, images and videos from a description with Seele.",
+  "author": { "name": "Seele AI", "url": "https://www.seeles.ai" },
+  "homepage": "https://www.seeles.ai/mcp",
+  "repository": "https://github.com/SeeleAI/seele-game-gen",
+  "license": "MIT",
+  "keywords": ["game", "game-development", "threejs", "unity", "unreal", "3d", "mcp"],
+  "skills": ["./"],
+  "mcpServers": {
+    "seele": {
+      "type": "http",
+      "url": "https://openapi.seeles.ai/mcp",
+      "headers": { "Authorization": "Bearer ${user_config.api_key}" }
+    }
+  },
+  "userConfig": {
+    "api_key": {
+      "type": "string",
+      "title": "Seele API key",
+      "description": "Create one at https://www.seeles.ai/seele-api. It starts with c4a_sk_.",
+      "sensitive": true,
+      "required": true
+    }
+  }
+}

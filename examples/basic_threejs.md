@@ -1,70 +1,33 @@
-# Example: Basic threejs game generation
-
-Simple end-to-end flow with no reference files.
-
-## Conversation
+# A simple 2D game
 
 **User:** I want to make a simple game where you dodge asteroids.
 
-**Agent (internal reasoning):** Clear gameplay (dodge asteroids). 2D vs 3D is ambiguous — "dodging" could be either, but "asteroids" often suggests 2D top-down. Confirm briefly.
+The gameplay is clear, but it could be 2D or 3D.
 
-**Agent → User:** "Nice — quick check: 2D top-down (like the classic arcade) or 3D?"
+**Agent:** 2D from above, like the arcade classic, or 3D?
 
 **User:** 2D, like the arcade one.
 
-**Agent (internal):** 2D → engine = threejs (automatic, no need to ask). Prompt is converged. Start generation.
+2D means `threejs`. The skill asks once about a reference image.
 
-## Commands run
+**Agent:** Do you have an image for the visual style? If not, I'll go with a retro look.
 
-```bash
-python scripts/seele_client.py create \
-  --prompt "A 2D top-down arcade-style game where the player pilots a small spaceship and must dodge incoming asteroids of varying sizes and speeds. Classic retro feel." \
-  --engine threejs \
-  --model Seele02-flash \
-  --wait
+**User:** No, retro is good.
+
+```
+create_project
+  prompt: "A 2D top-down arcade game. The player pilots a small spaceship and dodges
+           asteroids of different sizes and speeds. Retro look, arrow keys to steer,
+           score goes up with time survived."
+  engine: "threejs"
 ```
 
-## What the user sees during the wait
+**Agent:** It's building. You can watch it here: {project_url}. This usually takes between 2 and 30 minutes.
 
-While `--wait` is blocking, the agent reports progress to the user periodically (it can observe `stderr` lines from the CLI, or check back in manually with `status` if preferred). Example mid-flight message:
+`get_project` reports `processing` a few times, then `finished` with a summary and files.
 
-> "Still generating — currently on *composing scene*. I'll ping you the moment it's done."
+**Agent:** The game is ready. You steer with the arrow keys, and the asteroids get faster every 30 seconds.
 
-## When it finishes
+Play it: {project_url}
 
-The CLI returns (abbreviated):
-
-```json
-{
-  "ok": true,
-  "status": "finished",
-  "data": {
-    "job_id": "job_abc",
-    "status": "finished",
-    "summary": "A retro top-down arcade game...",
-    "total_koin": 12,
-    "meta": {
-      "platform_url": "https://seeles.ai/.../job_abc"
-    },
-    "artifacts": [
-      {
-        "name": "Asteroid Dodger",
-        "description": "Playable web build",
-        "urls": ["https://seeles.ai/artifacts/job_abc/play"]
-      }
-    ],
-    "artifact_urls": ["https://seeles.ai/artifacts/job_abc/play"]
-  }
-}
-```
-
-**Agent → User:**
-
-> ✅ **Asteroid Dodger** is ready.
->
-> A retro top-down arcade game where you pilot a ship through a field of oncoming asteroids.
->
-> 🔎 Platform page: https://seeles.ai/.../job_abc
-> 🎮 Play/build artifact: https://seeles.ai/artifacts/job_abc/play
->
-> Try it out — if you want to tweak anything (enemy speed, controls, visuals), just say so.
+Want to change anything, such as the speed or the controls?

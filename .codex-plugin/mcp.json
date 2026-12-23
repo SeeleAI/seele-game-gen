@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "seele": {
+      "url": "https://openapi.seeles.ai/mcp",
+      "bearer_token_env_var": "SEELE_API_KEY"
+    }
+  }
+}
