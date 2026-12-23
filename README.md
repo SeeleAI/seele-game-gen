@@ -13,7 +13,7 @@ Create an API key at [seeles.ai/seele-api](https://www.seeles.ai/seele-api). It 
 ### Claude Code
 
 ```
-/plugin marketplace add SeeleAI/seele-game-gen
+/plugin marketplace add SeeleAI/seele-mcp
 /plugin install seele@seele
 ```
 
@@ -28,7 +28,7 @@ export SEELE_API_KEY="c4a_sk_..."
 ```
 
 ```bash
-codex plugin marketplace add SeeleAI/seele-game-gen
+codex plugin marketplace add SeeleAI/seele-mcp
 codex plugin add seele@seele
 ```
 
@@ -107,7 +107,7 @@ ChatGPT is not supported yet, because its plugins need account sign-in instead o
 The plugins above already include the skill. For other agents, add it next to the MCP connection:
 
 ```bash
-npx skills add SeeleAI/seele-game-gen
+npx skills add SeeleAI/seele-mcp
 ```
 
 ## Try it
