@@ -33,7 +33,7 @@ If the first message covers both, start. Otherwise ask, and aim to begin within 
 | A 3D game | ask | `threejs` is lighter and faster to build. `unity` takes longer and looks better. |
 | Unreal output | `unreal` | Needs a paid plan. Use it only when asked. |
 
-Leave the model at its default, `Seele03-flash`. Use `Seele03-pro` only when the user asks for the best quality; it needs a paid plan.
+**Model.** Use `Seele03-flash`, the default, unless the user asks for `Seele03-pro`, which needs a paid plan. Don't ask which one to use. When you start the first project in a conversation, say in one short sentence which model it uses and that they can ask for the other, for example: "This one uses Seele03-flash. Seele03-pro is available on paid plans if you'd rather use that." Say it once and don't urge anyone to upgrade.
 
 **Reference images.** For a 2D game, ask once whether the user has an image for the visual style, unless they already attached one. It is fine if they don't.
 
@@ -79,7 +79,7 @@ Include file links from `artifacts` when there are any. If the plan does not inc
 
 ## 5. Keep improving it
 
-For a change to the same game, call `continue_project` with the same `project_id`. Describe only the change, such as "add a double jump and make the enemies faster". Seele already knows the rest.
+For a change to the same game, call `continue_project` with the same `project_id`. Describe only the change, such as "add a double jump and make the enemies faster". Seele already knows the rest. If the user chose `Seele03-pro`, pass `model` again, because every change defaults to `Seele03-flash`.
 
 The project must not be running. If it is still building, wait, or stop it if the user agrees.
 
