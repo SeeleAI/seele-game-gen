@@ -1,6 +1,6 @@
 # Seele for coding agents
 
-Make playable games from Claude Code, Codex, Cursor, Gemini CLI and other agents. Describe the game, and Seele builds it with three.js, Unity or Unreal. Keep changing the same project in conversation.
+Make playable games from Claude Code, Codex, Cursor, OpenClaw, Hermes and other agents. Describe the game, and Seele builds it with three.js, Unity or Unreal. Keep changing the same project in conversation.
 
 This repository is a plugin for Claude Code and Codex. It adds the Seele MCP server and a skill that teaches the agent how to use it.
 
@@ -61,6 +61,27 @@ copilot mcp add --transport http --header 'Authorization: Bearer ${SEELE_API_KEY
 # OpenCode
 opencode mcp add seele --url https://openapi.seeles.ai/mcp --header 'Authorization=Bearer {env:SEELE_API_KEY}'
 ```
+
+### OpenClaw
+
+Save your key where OpenClaw's background service can read it, add the server, then restart:
+
+```bash
+echo 'SEELE_API_KEY=c4a_sk_...' >> ~/.openclaw/.env
+openclaw mcp set seele '{"url":"https://openapi.seeles.ai/mcp","transport":"streamable-http","headers":{"Authorization":"Bearer ${SEELE_API_KEY}"}}'
+openclaw gateway restart
+openclaw mcp doctor seele --probe
+```
+
+If OpenClaw does not recognize the `mcp` command, update it first.
+
+### Hermes
+
+```bash
+hermes mcp add seele --url https://openapi.seeles.ai/mcp --auth header
+```
+
+Paste your key when Hermes asks for it, then press Enter to turn on all the tools. Hermes keeps the key in `~/.hermes/.env`.
 
 ### Claude on the web and desktop
 
