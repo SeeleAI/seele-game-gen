@@ -48,8 +48,8 @@ LEGACY_HISTORY_FILE = Path.cwd() / ".seele_games.json"
 HISTORY_MAX_ENTRIES = 20
 
 MAX_UPLOAD_SIZE_BYTES = 25 * 1024 * 1024  # 25 MiB, per API schema
-MODEL_CHOICES = ["Seele01-flash", "Seele01-pro", "Seele02-flash", "Seele02-pro"]
-DEFAULT_MODEL = "Seele02-flash"
+MODEL_CHOICES = ["Seele03-flash", "Seele03-pro", "Seele02-flash", "Seele02-pro", "Seele01-flash", "Seele01-pro"]
+DEFAULT_MODEL = "Seele03-flash"
 ENGINE_CHOICES = ["threejs", "unity", "unreal"]
 
 # Map of well-known error codes the upstream returns and what they mean.
@@ -58,7 +58,7 @@ ERROR_GUIDANCE = {
     "UNAUTHORIZED": "The API key is missing or invalid. Check SEELE_API_KEY.",
     "SUBSCRIPTION_REQUIRED": (
         "This model, engine, or generation_model requires an active subscription. "
-        "Retry with Seele02-flash and a non-subscription engine if appropriate."
+        "Retry with Seele03-flash and a non-subscription engine if appropriate."
     ),
     "JOB_ALREADY_PROCESSING": "The job is still generating. Wait for it to finish before calling continue.",
     # Legacy alias: keep guidance readable if an older backend/proxy returns it.

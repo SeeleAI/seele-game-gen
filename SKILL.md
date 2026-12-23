@@ -33,7 +33,7 @@ If the first message covers both, start. Otherwise ask, and aim to begin within 
 | A 3D game | ask | `threejs` is lighter and faster to build. `unity` takes longer and looks better. |
 | Unreal output | `unreal` | Needs a paid plan. Use it only when asked. |
 
-Leave the model at its default, `Seele02-flash`. Use `Seele02-pro` only when the user asks for the best quality; it needs a paid plan.
+Leave the model at its default, `Seele03-flash`. Use `Seele03-pro` only when the user asks for the best quality; it needs a paid plan.
 
 **Reference images.** For a 2D game, ask once whether the user has an image for the visual style, unless they already attached one. It is fine if they don't.
 
