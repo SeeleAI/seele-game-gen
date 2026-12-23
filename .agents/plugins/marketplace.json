@@ -1,0 +1,12 @@
+{
+  "name": "seele",
+  "interface": { "displayName": "Seele AI" },
+  "plugins": [
+    {
+      "name": "seele",
+      "source": { "source": "local", "path": "./" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Design"
+    }
+  ]
+}

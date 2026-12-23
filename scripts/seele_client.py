@@ -392,6 +392,9 @@ def _wait_and_emit(
 
         data = _normalize_job(_data(resp))
         status = data.get("status") or data.get("generation_status")
+        # The API keeps status "finished" for a failed step and describes the failure in "error".
+        if status == "finished" and data.get("error"):
+            status = "failed"
 
         if status == "finished":
             _update_job_status(job_id, "finished", extra={

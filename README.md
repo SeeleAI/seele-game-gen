@@ -1,30 +1,134 @@
-# seele-game-gen
+# Seele for coding agents
 
-Public repository for the `seele-game-gen` skill.
+Make playable games from Claude Code, Codex, Cursor, Gemini CLI and other agents. Describe the game, and Seele builds it with three.js, Unity or Unreal. Keep changing the same project in conversation.
 
-This skill wraps the Seele OpenAPI **v2 jobs API** for game generation while keeping the external CLI workflow simple:
+This repository is a plugin for Claude Code and Codex. It adds the Seele MCP server and a skill that teaches the agent how to use it.
 
-- `create` starts a game-generation job and returns `job_id`
-- `status` checks one job once
-- `wait` polls until the job finishes or times out
-- `continue` adds a new step to an existing finished job
-- `upload` uploads reference files and returns `file_id`
-- `recent` lists local job history from `.seele_jobs.json`
+## Before you start
 
-## Structure
+Create an API key at [seeles.ai/seele-api](https://www.seeles.ai/seele-api). It is shown once, so copy it right away. Work started by your agent spends Koin from this account.
 
-- `SKILL.md` — agent entry document
-- `scripts/seele_client.py` — CLI main script
-- `examples/` — usage examples
+## Install
 
-## Quick example
+### Claude Code
 
-```bash
-python scripts/seele_client.py create \
-  --prompt "A 2D top-down asteroid dodging arcade game with retro visuals." \
-  --engine threejs \
-  --model Seele02-flash \
-  --wait
+```
+/plugin marketplace add SeeleAI/seele-game-gen
+/plugin install seele@seele
 ```
 
-Finished v2 responses use `status`, `summary`, `meta.platform_url`, and `artifacts[].urls`. Treat `job_id` as the canonical identifier for later `status`, `wait`, and `continue` commands.
+Run `/plugin configure seele@seele` and enter your API key. Claude Code keeps it in its credential store.
+
+### Codex
+
+Add the key to your shell profile so that Codex can read it every time it starts:
+
+```bash
+export SEELE_API_KEY="c4a_sk_..."
+```
+
+```bash
+codex plugin marketplace add SeeleAI/seele-game-gen
+codex plugin add seele@seele
+```
+
+### Cursor
+
+Add this to `~/.cursor/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "seele": {
+      "url": "https://openapi.seeles.ai/mcp",
+      "headers": { "Authorization": "Bearer c4a_sk_..." }
+    }
+  }
+}
+```
+
+### Gemini CLI, GitHub Copilot and OpenCode
+
+These read the key from `SEELE_API_KEY`, so export it as shown for Codex. Keep the single quotes: they store a reference instead of the key itself.
+
+```bash
+# Gemini CLI
+gemini mcp add --scope user --transport http --header 'Authorization: Bearer ${SEELE_API_KEY}' seele https://openapi.seeles.ai/mcp
+
+# GitHub Copilot CLI. Copilot in VS Code reads the same settings.
+copilot mcp add --transport http --header 'Authorization: Bearer ${SEELE_API_KEY}' seele https://openapi.seeles.ai/mcp
+
+# OpenCode
+opencode mcp add seele --url https://openapi.seeles.ai/mcp --header 'Authorization=Bearer {env:SEELE_API_KEY}'
+```
+
+### Claude on the web and desktop
+
+Open [connectors in Claude](https://claude.ai/customize/connectors), select **Add**, then **Add custom connector**. Paste `https://openapi.seeles.ai/mcp`, choose API key as the sign-in method, and send your key as `Authorization: Bearer`.
+
+### Any other MCP client
+
+Connect to `https://openapi.seeles.ai/mcp` over Streamable HTTP, with the header `Authorization: Bearer c4a_sk_...`. If your client cannot set that header, send the key as `x-api-key`.
+
+| Client | Settings |
+|---|---|
+| Cline | `cline mcp add seele https://openapi.seeles.ai/mcp --transport http --header "Authorization: Bearer $SEELE_API_KEY" --yes` |
+| Antigravity | `agy mcp add --type http -H "Authorization: Bearer $SEELE_API_KEY" seele https://openapi.seeles.ai/mcp` |
+| Kiro | `~/.kiro/settings/mcp.json`, in the same format as Cursor |
+| Zed | `context_servers` in the settings file, with the same `url` and `headers` |
+
+Keep any file that contains your key out of version control.
+
+ChatGPT is not supported yet, because its plugins need account sign-in instead of an API key.
+
+### Only the skill
+
+The plugins above already include the skill. For other agents, add it next to the MCP connection:
+
+```bash
+npx skills add SeeleAI/seele-game-gen
+```
+
+## Try it
+
+> Make a 2D neon dodge game I can play in the browser.
+
+> Add a double jump and make the enemies faster.
+
+> Show my recent Seele projects.
+
+A project usually takes between 2 and 30 minutes. The agent gives you a link where you can watch it being built.
+
+## Tools
+
+| Tool | What it does | Uses Koin |
+|---|---|---|
+| `create_project` | Starts a game, 3D scene or other multi-step project | Yes |
+| `continue_project` | Changes a finished project | Yes |
+| `get_project` | Reads progress, the result or the error, and the files | |
+| `list_projects` | Lists the projects in your account | |
+| `stop_project` | Stops the step that is running | |
+| `generate_media` | Generates one image or video | Yes |
+| `get_generation` | Reads the status of an image or video | |
+| `list_generation_models` | Lists models and what they accept | |
+| `create_file_upload` | Uploads a reference file | |
+| `get_koin_balance` | Reads your Koin balance | |
+
+## Without MCP
+
+`scripts/seele_client.py` covers creating, checking and changing projects from a terminal. It needs Python 3 and no other packages.
+
+```bash
+export SEELE_API_KEY="c4a_sk_..."
+python scripts/seele_client.py create --prompt "A 2D asteroid dodging game" --engine threejs --wait
+```
+
+## Links
+
+- [Seele MCP](https://www.seeles.ai/mcp)
+- [API reference](https://www.seeles.ai/api/docs)
+- [Privacy policy](https://www.seeles.ai/privacy-policy)
+
+## License
+
+MIT. See [LICENSE](LICENSE).
