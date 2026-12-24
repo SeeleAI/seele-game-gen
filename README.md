@@ -1,171 +1,114 @@
-# Seele for coding agents
+<p align="center">
+  <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a>
+</p>
 
-Make playable games from Claude Code, Codex, Cursor, OpenClaw, Hermes and other agents. Describe the game, and Seele builds it with three.js, Unity or Unreal. Keep changing the same project in conversation.
+[![Seele MCP](assets/banner.svg)](https://www.seeles.ai/mcp)
 
-This repository is a plugin for Claude Code and Codex. It adds the Seele MCP server and a skill that teaches the agent how to use it.
+# Seele MCP
 
-## Before you start
+Seele MCP connects your AI coding agent to Seele’s game development platform. Indie developers and small studios can build gameplay systems, generate assets and fine-tune the same cloud project for release.
 
-Create an API key at [seeles.ai/seele-api](https://www.seeles.ai/seele-api). It is shown once, so copy it right away. Work started by your agent spends Koin from this account.
+[Website](https://www.seeles.ai/mcp) · [Get an API key](https://www.seeles.ai/seele-api) · [API](https://www.seeles.ai/docs/api) · [Updates](docs/clients.md#updates)
 
-## Install
+## Featured game
 
-### Claude Code
+**[Ashen River Bend: Old Whispers](https://www.seeles.ai/store/game/fb216f76-31bd-4266-8dc4-9dec31dbd117)** · Seele Official
 
-```
+<a href="https://www.seeles.ai/store/game/fb216f76-31bd-4266-8dc4-9dec31dbd117"><img src="assets/ashen-river-bend/cover.png" width="35.5%" alt="Cover art with a glowing rune in the marsh"><img src="assets/ashen-river-bend/town.jpg" width="32%" alt="A rider entering the frontier town"><img src="assets/ashen-river-bend/trail.jpg" width="32%" alt="Riding across open grassland"></a>
+
+Track clues through a frontier marsh in this narrative RPG. As whispers wear down your sanity, the people you meet must live with your choices.
+
+[Store page and gameplay video →](https://www.seeles.ai/store/game/fb216f76-31bd-4266-8dc4-9dec31dbd117)
+
+## Quick start
+
+[Create a Seele API key](https://www.seeles.ai/seele-api) and save it when it appears. You’ll only see it once. Keep it out of chats and version control.
+
+### 1. Connect your agent
+
+Choose one client. The Claude Code and Codex plugins connect to Seele’s hosted MCP server and include the [skill](SKILL.md). Other clients can connect directly over Streamable HTTP.
+
+<details open>
+<summary>Claude Code</summary>
+
+```text
 /plugin marketplace add SeeleAI/seele-mcp
 /plugin install seele@seele
+/plugin configure seele@seele
 ```
 
-Run `/plugin configure seele@seele` and enter your API key. Claude Code keeps it in its credential store.
+Run these commands in Claude Code. Enter the key in the configuration prompt.
 
-### Codex
+</details>
 
-Add the key to your shell profile so that Codex can read it every time it starts:
+<details>
+<summary>Codex</summary>
 
-```bash
-export SEELE_API_KEY="c4a_sk_..."
-```
+Set `SEELE_API_KEY` in the environment that starts Codex. Run these commands in your terminal, then start a new session.
 
-```bash
+```sh
 codex plugin marketplace add SeeleAI/seele-mcp
 codex plugin add seele@seele
 ```
 
-### Cursor
+</details>
 
-Add this to `~/.cursor/mcp.json`:
+<details>
+<summary>Cursor</summary>
+
+Merge the `seele` entry into `~/.cursor/mcp.json`. Replace `<SEELE_API_KEY>` with your key and keep this file private.
 
 ```json
 {
   "mcpServers": {
     "seele": {
       "url": "https://openapi.seeles.ai/mcp",
-      "headers": { "Authorization": "Bearer c4a_sk_..." }
+      "headers": { "Authorization": "Bearer <SEELE_API_KEY>" }
     }
   }
 }
 ```
 
-### Gemini CLI, GitHub Copilot and OpenCode
+</details>
 
-These read the key from `SEELE_API_KEY`, so export it as shown for Codex. Keep the single quotes: they store a reference instead of the key itself.
+[All clients and standalone skill](docs/clients.md) · [Gemini CLI](docs/clients.md#gemini-cli-github-copilot-and-opencode) · [GitHub Copilot](docs/clients.md#gemini-cli-github-copilot-and-opencode) · [OpenClaw](docs/clients.md#openclaw) · [Hermes](docs/clients.md#hermes)
 
-```bash
-# Gemini CLI
-gemini mcp add --scope user --transport http --header 'Authorization: Bearer ${SEELE_API_KEY}' seele https://openapi.seeles.ai/mcp
+### 2. Check the connection without spending Koin
 
-# GitHub Copilot CLI. Copilot in VS Code reads the same settings.
-copilot mcp add --transport http --header 'Authorization: Bearer ${SEELE_API_KEY}' seele https://openapi.seeles.ai/mcp
+> Show my Seele Koin balance and recent projects. Only read existing data. Don’t start or change anything.
 
-# OpenCode
-opencode mcp add seele --url https://openapi.seeles.ai/mcp --header 'Authorization=Bearer {env:SEELE_API_KEY}'
-```
+Expect a balance and a project list, which may be empty. If you see `UNAUTHORIZED`, check that your client can access the right key, then reconnect.
 
-### OpenClaw
+## From first build to playtesting
 
-Save your key where OpenClaw's background service can read it, add the server, then restart:
+1. **Define the core loop.** Tell your agent what players do, how they progress and which engine to use. Attach a visual reference if you have one. Starting a build costs Koin.
+2. **Playtest.** Open the project link to follow the build. Once it finishes, test the controls, difficulty and visual feedback.
+3. **Refine the same project.** Specify what to change and what to preserve. Ask your agent to reuse the `project_id` once the previous step ends.
+4. **Prepare for release.** Review the result and available files in Seele. Check your plan’s download and commercial use terms before publishing.
 
-```bash
-echo 'SEELE_API_KEY=c4a_sk_...' >> ~/.openclaw/.env
-openclaw mcp set seele '{"url":"https://openapi.seeles.ai/mcp","transport":"streamable-http","headers":{"Authorization":"Bearer ${SEELE_API_KEY}"}}'
-openclaw gateway restart
-openclaw mcp doctor seele --probe
-```
+## Tools and Koin
 
-If OpenClaw does not recognize the `mcp` command, update it first.
-
-### Hermes
-
-```bash
-hermes mcp add seele --url https://openapi.seeles.ai/mcp --auth header
-```
-
-Paste your key when Hermes asks for it, then press Enter to turn on all the tools. Hermes keeps the key in `~/.hermes/.env`.
-
-### Claude on the web and desktop
-
-Open [connectors in Claude](https://claude.ai/customize/connectors), select **Add**, then **Add custom connector**. Paste `https://openapi.seeles.ai/mcp`, choose API key as the sign-in method, and send your key as `Authorization: Bearer`.
-
-### Any other MCP client
-
-Connect to `https://openapi.seeles.ai/mcp` over Streamable HTTP, with the header `Authorization: Bearer c4a_sk_...`. If your client cannot set that header, send the key as `x-api-key`.
-
-| Client | Settings |
-|---|---|
-| Cline | `cline mcp add seele https://openapi.seeles.ai/mcp --transport http --header "Authorization: Bearer $SEELE_API_KEY" --yes` |
-| Antigravity | `agy mcp add --type http -H "Authorization: Bearer $SEELE_API_KEY" seele https://openapi.seeles.ai/mcp` |
-| Kiro | `~/.kiro/settings/mcp.json`, in the same format as Cursor |
-| Zed | `context_servers` in the settings file, with the same `url` and `headers` |
-
-Keep any file that contains your key out of version control.
-
-ChatGPT is not supported yet, because its plugins need account sign-in instead of an API key.
-
-### Only the skill
-
-The plugins above already include the skill. For other agents, add it next to the MCP connection:
-
-```bash
-npx skills add SeeleAI/seele-mcp
-```
-
-## Upgrade
-
-Keep your existing API key and connection settings.
-
-| Installation | How to update |
-|---|---|
-| [Claude Code](https://code.claude.com/docs/en/plugins/install) | Run `claude plugin marketplace update seele` and `claude plugin update seele@seele`, then run `/reload-plugins` in Claude Code. |
-| [Codex](https://developers.openai.com/plugins/build/plugins) | Run `codex plugin marketplace upgrade seele` and start a new session. |
-| [Standalone skill](https://github.com/vercel-labs/skills/blob/main/docs/commands.md) | Run `npx skills update seele-game-gen` in the installation scope. |
-| Git checkout | Run `git pull --ff-only` on the default branch. |
-| Remote MCP only | Reconnect if the client has cached the old tool definitions. |
-
-## Try it
-
-> Make a 2D neon dodge game I can play in the browser.
-
-> Add a double jump and make the enemies faster.
-
-> Show my recent Seele projects.
-
-A project usually takes between 2 and 30 minutes. The agent gives you a link where you can watch it being built.
-
-## Tools
-
-| Tool | What it does | Uses Koin |
+| Task | MCP | Koin |
 |---|---|---|
-| `create_project` | Starts a game, 3D scene or other multi-step project | Yes |
-| `continue_project` | Changes a finished project | Yes |
-| `get_project` | Reads progress, the result or the error, and the files | |
-| `list_projects` | Lists the projects in your account | |
-| `stop_project` | Stops the step that is running | |
-| `generate_media` | Generates one image or video | Yes |
-| `get_generation` | Reads the status of an image or video | |
-| `list_generation_models` | Lists models and what they accept | |
-| `create_file_upload` | Uploads a reference file | |
-| `get_koin_balance` | Reads your Koin balance | |
+| Create or revise a project | `create_project`, `continue_project` | Yes |
+| Generate an image or video | `generate_media` | Yes |
+| List or inspect projects | `list_projects`, `get_project` | No |
+| Check models or media status | `list_generation_models`, `get_generation` | No |
+| Read the balance | `get_koin_balance` | No |
+| Prepare an upload or stop work | `create_file_upload`, `stop_project` | No |
 
-## Without MCP
+Installation is free. Projects have no exact upfront quote. Check your account’s auto top-up settings before generating. Stopping work may leave Koin already spent.
 
-`scripts/seele_client.py` covers creating, checking and changing projects from a terminal. It needs Python 3 and no other packages.
+**Low balance?** Check the balance and any quote, then [top up](https://www.seeles.ai/koin) if needed. With a client that supports resuming, explicitly confirm the original paused request. Keep the same key, operation ID and inputs.
 
-```bash
-export SEELE_API_KEY="c4a_sk_..."
-# Generate this ID once for a new request. Keep it for the same task.
-operation_id=$(python -c 'import uuid; print(uuid.uuid4())')
-python scripts/seele_client.py create --operation-id "$operation_id" --prompt "A 2D asteroid dodging game" --engine threejs --wait
-```
+**Lost connection?** Check the project or media status first. A request may already be running. Don’t submit a replacement if the outcome is unclear.
 
-If a request pauses for insufficient Koin, keep the original command. After topping up, run it with the same ID and inputs plus `--resume` only when you want to continue. If a submission times out, check your workspace before taking further action. To check an accepted job, use `python scripts/seele_client.py status <job_id>`.
+[Billing and recovery](docs/billing.md) · [Tool reference](docs/tools.md) · [Python CLI](docs/tools.md#python-cli)
 
-## Links
+## Community and license
 
-- [Seele MCP](https://www.seeles.ai/mcp)
-- [API reference](https://www.seeles.ai/api/docs)
-- [Privacy policy](https://www.seeles.ai/privacy-policy)
+[Contribute](CONTRIBUTING.md) · [Report a bug](https://github.com/SeeleAI/seele-mcp/issues) · [Report a vulnerability privately](SECURITY.md) · [Changelog](CHANGELOG.md)
 
-## License
+This repository’s source code is available under the [Apache License 2.0](LICENSE). Seele’s hosted services and rights to generated content are governed by the service terms.
 
-MIT. See [LICENSE](LICENSE).
+[Terms of service](https://www.seeles.ai/terms-of-service) · [Privacy](https://www.seeles.ai/privacy-policy) · [NOTICE](NOTICE)

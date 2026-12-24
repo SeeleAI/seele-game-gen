@@ -6,7 +6,7 @@
   "author": { "name": "Seele AI", "url": "https://www.seeles.ai" },
   "homepage": "https://www.seeles.ai/mcp",
   "repository": "https://github.com/SeeleAI/seele-mcp",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "keywords": ["game", "game-development", "threejs", "unity", "unreal", "3d", "mcp"],
   "skills": ["./"],
   "mcpServers": {
