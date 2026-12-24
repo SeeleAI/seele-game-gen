@@ -23,15 +23,15 @@ def rejected(status, **error):
     return HTTPError("https://api.example/jobs", status, "Rejected", {}, body)
 
 
-def accepted():
+def accepted(**fields):
     response = MagicMock()
     response.__enter__.return_value.read.return_value = json.dumps(
-        {"ok": True, "data": {"job_id": JOB, "status": "processing"}}
+        {"ok": True, "data": {"job_id": JOB, "status": "processing", **fields}}
     ).encode()
     return response
 
 
-class KoinGuidanceTests(TestCase):
+class CliTestCase(TestCase):
     def setUp(self):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
@@ -60,6 +60,9 @@ class KoinGuidanceTests(TestCase):
         self.assertTrue(output.getvalue(), errors.getvalue())
         return json.loads(output.getvalue())
 
+
+
+class KoinGuidanceTests(CliTestCase):
     def test_legacy_create_syntax_and_history(self):
         self.http.return_value = accepted()
         result = self.invoke("create", "--prompt", PROMPT)
@@ -67,6 +70,7 @@ class KoinGuidanceTests(TestCase):
         self.assertEqual(json.loads(self.history.read_text())[0]["job_id"], JOB)
         self.http.assert_called_once()
         request = self.http.call_args.args[0]
+        self.assertIsNone(request.get_header("Idempotency-key"))
         self.assertEqual(json.loads(request.data)["model"], "Seele03-flash")
 
     def test_legacy_invocation_also_requests_mcp_guidance(self):
@@ -140,3 +144,33 @@ class KoinGuidanceTests(TestCase):
                 self.assertEqual(result["error"]["code"], code)
                 self.assertNotIn(TOP_UP, json.dumps(result))
                 self.assertNotIn("test-only", json.dumps(result))
+
+    def test_resume_requires_id_before_sending(self):
+        result = self.invoke("create", "--prompt", PROMPT, "--resume", exit_code=2)
+        self.assertEqual(result["error"]["code"], "INVALID_OPERATION_ID")
+        self.http.assert_not_called()
+
+    def test_confirmation_preserves_quote_without_payment_link(self):
+        self.http.side_effect = rejected(
+            402, code="CONFIRM_RESUME", message="Ready", action="CONFIRM_RESUME",
+            balance=120, required_koin=80, shortfall_koin=0, action_url=TOP_UP,
+            project_id=JOB, operation_id=OPERATION,
+        )
+        error = self.invoke("create", "--prompt", PROMPT, exit_code=2)["error"]
+        self.assertEqual(error["action"], "CONFIRM_RESUME")
+        self.assertEqual((error["balance"], error["required_koin"], error["shortfall_koin"]),
+                         (120, 80, 0))
+        self.assertFalse(error["retryable"])
+        self.assertNotIn("action_url", error)
+        self.http.assert_called_once()
+
+    def test_pending_is_neither_a_retry_nor_a_payment_request(self):
+        self.http.side_effect = rejected(
+            409, code="OPERATION_PENDING", message="Pending", operation_id=OPERATION,
+            action_url=TOP_UP, project_id=JOB, retryable=False,
+        )
+        error = self.invoke("create", "--prompt", PROMPT, exit_code=2)["error"]
+        self.assertFalse(error["retryable"])
+        self.assertEqual(error["operation_id"], OPERATION)
+        self.assertNotIn(TOP_UP, json.dumps(error))
+        self.http.assert_called_once()
