@@ -23,7 +23,9 @@ class SubmissionTests(CliTestCase):
         for command in [("create",), ("continue", JOB)]:
             for body in [TimeoutError(), IncompleteRead(b"x"), ConnectionResetError(),
                          b"{", b"\xff", b"", b"[]", b'{"data":{}}', b'{"job_id":123}',
-                         b'{"ok":false,"data":{"job_id":"ignored"}}']:
+                         b'{"ok":false,"data":{"job_id":"ignored"}}',
+                         b'{"job_id":"x","artifacts":[false]}',
+                         b'{"job_id":"x","error":{"code":"BAD"}}']:
                 with self.subTest(command=command, body=body):
                     self.http.reset_mock()
                     self.http.return_value = response(body)
@@ -35,6 +37,22 @@ class SubmissionTests(CliTestCase):
                         self.assertEqual(error["project_id"], JOB)
                     self.http.assert_called_once()
                     self.assertFalse(self.history.exists())
+
+    def test_empty_explicit_operation_id_cannot_fall_back_to_legacy(self):
+        result = self.invoke("create", "--prompt", PROMPT, "--operation-id", "", exit_code=2)
+        self.assertEqual(result["error"]["code"], "INVALID_OPERATION_ID")
+        self.http.assert_not_called()
+
+    def test_empty_project_never_turns_into_create(self):
+        result = self.invoke("continue", "", *ARGS, exit_code=2)
+        self.assertEqual(result["error"]["code"], "INVALID_JOB_ID")
+        self.http.assert_not_called()
+
+    def test_empty_poll_response_cannot_confirm_progress(self):
+        self.http.side_effect = [accepted(), response(b"")]
+        result = self.invoke("create", *ARGS, "--wait", "--timeout", "0", exit_code=2)
+        self.assertEqual(result["job_id"], JOB)
+        self.assertEqual(result["error"]["code"], "INVALID_RESPONSE")
 
     def test_wrong_job_cannot_confirm_a_step(self):
         self.http.return_value = accepted(job_id="other")
@@ -73,6 +91,14 @@ class SubmissionTests(CliTestCase):
         self.assertEqual(result["job_id"], JOB)
         self.assertNotEqual(result["error"]["code"], "SUBMISSION_STATUS_UNKNOWN")
         self.assertEqual([call.args[0].method for call in self.http.call_args_list], ["POST", "GET"])
+
+    def test_bad_poll_data_does_not_lose_job_context(self):
+        for fields in ({"status": []}, {"status": "finished", "meta": 1}, {"status": {"x": 1}}):
+            with self.subTest(fields=fields):
+                self.http.return_value = accepted(**fields)
+                result = self.invoke("wait", JOB, "--timeout", "0", exit_code=2)
+                self.assertEqual(result["error"]["code"], "INVALID_RESPONSE")
+                self.assertEqual(result["job_id"], JOB)
 
     def test_wait_deadline_allows_read_only_polling(self):
         self.http.side_effect = [accepted(), accepted()]

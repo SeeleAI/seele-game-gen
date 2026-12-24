@@ -6,8 +6,8 @@ A thin, structured wrapper around the Seele OpenAPI v2 jobs endpoints that
 handles HTTP, polling, error mapping, and local job-history persistence so that
 LLM agents can drive game generation reliably across turns.
 
-All successful command output is a single JSON object on stdout.
-All progress and errors go to stderr.
+Results and API errors are single JSON objects on stdout.
+Progress goes to stderr.
 
 Commands:
     create   Create a new game-generation job.
@@ -21,6 +21,7 @@ Commands:
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import mimetypes
 import os
@@ -30,7 +31,7 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 
 # ---------------------------------------------------------------------------
 # Configuration
@@ -64,7 +65,7 @@ ERROR_GUIDANCE = {
     "JOB_ALREADY_PROCESSING": "The job is still generating. Wait for it to finish before calling continue.",
     # Legacy alias: keep guidance readable if an older backend/proxy returns it.
     "GAME_ALREADY_PROCESSING": "The job is still generating. Wait for it to finish before calling continue.",
-    "UPSTREAM_INVALID_RESPONSE": "The Seele backend returned an unexpected response. Retry later.",
+    "UPSTREAM_INVALID_RESPONSE": "Check the original job before taking further action.",
 }
 
 TERMINAL_STATUSES = {"finished", "failed", "error", "cancelled", "canceled"}
@@ -166,24 +167,25 @@ def _request(
                 return None
             return json.loads(body.decode("utf-8"))
     except urllib.error.HTTPError as e:
-        raw = e.read()
         try:
-            parsed = json.loads(raw.decode("utf-8")) if raw else {}
-        except json.JSONDecodeError:
-            parsed = {"raw": raw.decode("utf-8", errors="replace")}
-        err = parsed.get("error") or parsed.get("data", {}).get("error") or {}
+            with e:
+                parsed = json.loads(e.read().decode("utf-8"))
+        except (OSError, http.client.HTTPException, UnicodeDecodeError, json.JSONDecodeError):
+            parsed = {}
+        detail = _data(parsed).get("error")
+        if isinstance(parsed, dict) and "error" in parsed:
+            detail = parsed["error"]
+        err = detail if isinstance(detail, dict) else {}
         raise ApiError(
             status=e.code,
-            code=err.get("code", f"HTTP_{e.code}"),
-            message=err.get("message", e.reason or "HTTP error"),
-            body=parsed,
+            code=err.get("code") if isinstance(err.get("code"), str) else f"HTTP_{e.code}",
+            message=err.get("message") or e.reason or "HTTP error",
+            body={"error": err},
         ) from e
     except urllib.error.URLError as e:
-        raise ApiError(
-            status=0,
-            code="NETWORK_ERROR",
-            message=f"Could not reach {url}: {e.reason}",
-        ) from e
+        raise ApiError(0, "NETWORK_ERROR", "Could not reach the server.") from e
+    except (OSError, http.client.HTTPException, UnicodeDecodeError, json.JSONDecodeError) as e:
+        raise ApiError(0, "INVALID_RESPONSE", "Could not read a complete response.") from e
 
 
 # ---------------------------------------------------------------------------
@@ -208,8 +210,20 @@ def _artifact_urls(data: dict) -> list[str]:
     return urls
 
 
-def _normalize_job(data: dict) -> dict:
-    """Return a v2-first payload with a few explicit legacy-compatible aliases."""
+def _normalize_job(resp: Any) -> dict:
+    """Return job data with legacy aliases, or an empty dict for an invalid envelope."""
+    if not isinstance(resp, dict) or resp.get("ok", True) is not True:
+        return {}
+    data = _data(resp)
+    if data.get("meta") is not None and not isinstance(data["meta"], dict):
+        return {}
+    artifacts = data.get("artifacts")
+    if artifacts is not None and (
+        not isinstance(artifacts, list)
+        or any(not isinstance(item, dict) or not isinstance(item.get("urls") or [], list)
+               for item in artifacts)
+    ):
+        return {}
     job_id = data.get("job_id") or data.get("game_id")
     normalized = dict(data)
     if job_id:
@@ -254,31 +268,46 @@ def _save_history(entries: list[dict]) -> None:
         log(f"warning: could not persist history to {HISTORY_FILE}: {e}")
 
 
-def _record_job(
-    job_id: str,
-    prompt: str,
-    engine: str,
-    model: str,
-    generation_model: str | None,
-    platform_url: str | None,
-) -> None:
+def _record_submission(args: argparse.Namespace, data: dict) -> None:
+    job_id = data["job_id"]
     entries = _load_history()
-    # Deduplicate: if this job_id is already present, move it to the front and update fields.
-    entries = [e for e in entries if e.get("job_id") != job_id and e.get("game_id") != job_id]
-    entry = {
-        "job_id": job_id,
-        "game_id": job_id,  # Compatibility alias for old local history consumers.
-        "prompt": prompt,
-        "engine": engine,
-        "model": model,
-        "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "last_status": "processing",
-    }
-    if generation_model:
-        entry["generation_model"] = generation_model
+    entry = next((e for e in entries if e.get("job_id") == job_id), None)
+    replay = data.get("already_started")
+    if entry is None:
+        entry = {"job_id": job_id, "game_id": job_id, "last_status": "unknown"}
+        entries.insert(0, entry)
+    elif replay or args.command == "create":
+        # A creation receipt can arrive long after the user has edited the project.
+        return
+
+    if not replay:
+        timestamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        if args.command == "continue":
+            steps = entry.setdefault("iterations", [])
+            if not isinstance(steps, list):
+                log("warning: skipping update to invalid local history")
+                return
+            step_id = data.get("step_id")
+            for step in steps:
+                if not isinstance(step, dict):
+                    continue
+                if step_id and step_id == step.get("step_id"):
+                    return
+                if args.operation_id and args.operation_id == step.get("operation_id"):
+                    return
+            steps.append({
+                "prompt": args.prompt, "model": args.model, "generation_model": args.generation_model,
+                "step_id": step_id, "operation_id": args.operation_id, "at": timestamp,
+            })
+        else:
+            entry.update(prompt=args.prompt, engine=args.engine, model=args.model, created_at=timestamp)
+            if args.generation_model:
+                entry["generation_model"] = args.generation_model
+        entry["last_status"] = "processing"
+
+    platform_url = (data.get("meta") or {}).get("platform_url")
     if platform_url:
         entry["platform_url"] = platform_url
-    entries.insert(0, entry)
     _save_history(entries)
 
 
@@ -304,10 +333,40 @@ def _job_id_arg(args: argparse.Namespace) -> str:
 # Commands
 # ---------------------------------------------------------------------------
 
-def _submit(args: argparse.Namespace, path: str, body: dict) -> dict:
-    """Only the jobs API gets the client marker and the optional retry identity."""
-    headers = {"X-Seele-Client": "seele-mcp"}
+def _submission_failed(args: argparse.Namespace, exc: ApiError) -> NoReturn:
+    error = {"code": exc.code, "message": exc.message}
+    detail = exc.body.get("error", {}) if isinstance(exc.body, dict) else {}
+    if args.command == "continue":
+        error["project_id"] = args.job_id
     if args.operation_id:
+        error["operation_id"] = args.operation_id
+    for field in ("project_id", "operation_id", "retryable"):
+        if detail.get(field) is not None:
+            error.setdefault(field, detail[field])
+
+    if exc.code in ERROR_GUIDANCE:
+        error["guidance"] = ERROR_GUIDANCE[exc.code]
+    if exc.status == 0 or exc.status >= 500 or exc.code == "OPERATION_PENDING":
+        error["retryable"] = False
+        error["guidance"] = "The request may have been accepted. Check its status. Do not resubmit."
+    elif exc.code in {"INSUFFICIENT_KOIN", "CONFIRM_RESUME"}:
+        error["retryable"] = False
+        for field in ("balance", "required_koin", "shortfall_koin", "action"):
+            if field in detail:
+                error[field] = detail[field]
+        if exc.code == "INSUFFICIENT_KOIN" and detail.get("action_url"):
+            error["action_url"] = detail["action_url"]
+        error["guidance"] = "Resume only after explicit confirmation with the same ID and inputs."
+    elif exc.code in {"JOB_ALREADY_PROCESSING", "GAME_ALREADY_PROCESSING"}:
+        error["guidance"] = "Check the original project before sending another step."
+    emit({"ok": False, "error": error})
+    sys.exit(2)
+
+
+def _submit(args: argparse.Namespace, path: str, body: dict) -> dict:
+    """Only the jobs API gets the client marker and optional retry identity."""
+    headers = {"X-Seele-Client": "seele-mcp"}
+    if args.operation_id is not None:
         if not re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", args.operation_id):
             fail("INVALID_OPERATION_ID", "Use a UUID for the operation ID.", exit_code=2)
         headers["Idempotency-Key"] = args.operation_id
@@ -316,31 +375,27 @@ def _submit(args: argparse.Namespace, path: str, body: dict) -> dict:
             fail("INVALID_OPERATION_ID", "Resume requires the original operation ID.", exit_code=2)
         body["resume"] = True
     try:
-        return _request("POST", path, json_body=body, extra_headers=headers)
+        resp = _request("POST", path, json_body=body, extra_headers=headers)
     except ApiError as exc:
-        error = {"code": exc.code, "message": exc.message}
-        detail = exc.body.get("error") if isinstance(exc.body, dict) else None
-        if isinstance(detail, dict):
-            for field in ("project_id", "operation_id", "retryable"):
-                if field in detail:
-                    error[field] = detail[field]
-            if exc.code == "INSUFFICIENT_KOIN":
-                for field in ("balance", "required_koin", "shortfall_koin", "action", "action_url"):
-                    if field in detail:
-                        error[field] = detail[field]
-        if exc.code in ERROR_GUIDANCE:
-            error["guidance"] = ERROR_GUIDANCE[exc.code]
-        if exc.code in {"JOB_ALREADY_PROCESSING", "GAME_ALREADY_PROCESSING"}:
-            error["guidance"] = "Check the original project before sending another step."
-        if args.operation_id:
-            error.setdefault("operation_id", args.operation_id)
-        if exc.status == 0 or exc.status >= 500 or exc.code == "INSUFFICIENT_KOIN":
-            error["retryable"] = False
-        emit({"ok": False, "error": error})
-        sys.exit(2)
+        if exc.code != "INVALID_RESPONSE":
+            _submission_failed(args, exc)
+        resp = None
+
+    # Neither an HTTP 2xx nor the job ID in the URL confirms a paid step.
+    data = _normalize_job(resp)
+    job_id = data.get("job_id")
+    if (
+        not isinstance(job_id, str) or not job_id.strip()
+        or (args.command == "continue" and job_id != args.job_id)
+        or data.get("error") or resp.get("error")
+    ):
+        _submission_failed(args, ApiError(
+            0, "SUBMISSION_STATUS_UNKNOWN", "No valid submission receipt was received.",
+        ))
+    return data
 
 
-def cmd_create(args: argparse.Namespace) -> None:
+def cmd_submit(args: argparse.Namespace) -> None:
     body: dict[str, Any] = {
         "prompt": args.prompt,
         "model": args.model,
@@ -352,15 +407,15 @@ def cmd_create(args: argparse.Namespace) -> None:
     if args.file_ids:
         body["file_ids"] = args.file_ids
 
-    resp = _submit(args, "/jobs", body)
-    data = _normalize_job(_data(resp))
-    job_id = data.get("job_id")
-    if not job_id:
-        fail("UNEXPECTED_RESPONSE", f"create returned no job_id: {resp}", exit_code=2)
-
-    platform_url = (data.get("meta") or {}).get("platform_url")
-    _record_job(job_id, args.prompt, args.engine, args.model, args.generation_model, platform_url)
-    log(f"created job {job_id} (engine={args.engine}, model={args.model})")
+    path = "/jobs"
+    if args.command == "continue":
+        if not args.job_id.strip():
+            fail("INVALID_JOB_ID", "Continue requires a project ID.", exit_code=2)
+        path = f"/jobs/{args.job_id}/steps"
+    data = _submit(args, path, body)
+    job_id = data["job_id"]
+    _record_submission(args, data)
+    log(f"received {'existing' if data.get('already_started') else 'new'} job receipt for {job_id}")
 
     if args.wait:
         _wait_and_emit(
@@ -373,15 +428,23 @@ def cmd_create(args: argparse.Namespace) -> None:
         emit({"ok": True, "data": data})
 
 
-def cmd_status(args: argparse.Namespace) -> None:
-    job_id = _job_id_arg(args)
+def _read_job(job_id: str) -> dict:
     try:
         resp = _request("GET", f"/jobs/{job_id}")
     except ApiError as e:
-        fail(e.code, e.message, exit_code=2)
+        fail(e.code, e.message, exit_code=2, job_id=job_id, game_id=job_id)
+    data = _normalize_job(resp)
+    status = data.get("status")
+    if not isinstance(status, str) or not status or data.get("job_id", job_id) != job_id:
+        fail("INVALID_RESPONSE", "Check the same job again with status or wait.",
+             exit_code=2, job_id=job_id, game_id=job_id)
+    return data
 
-    data = _normalize_job(_data(resp))
-    status = data.get("status") or data.get("generation_status") or "unknown"
+
+def cmd_status(args: argparse.Namespace) -> None:
+    job_id = _job_id_arg(args)
+    data = _read_job(job_id)
+    status = data["status"]
     _update_job_status(job_id, status, extra={
         "platform_url": (data.get("meta") or {}).get("platform_url"),
         "summary": data.get("summary"),
@@ -418,13 +481,8 @@ def _wait_and_emit(
 
     while True:
         attempts += 1
-        try:
-            resp = _request("GET", f"/jobs/{job_id}")
-        except ApiError as e:
-            fail(e.code, e.message, exit_code=2, job_id=job_id, game_id=job_id)
-
-        data = _normalize_job(_data(resp))
-        status = data.get("status") or data.get("generation_status")
+        data = _read_job(job_id)
+        status = data["status"]
         # The API keeps status "finished" for a failed step and describes the failure in "error".
         if status == "finished" and data.get("error"):
             status = "failed"
@@ -482,55 +540,6 @@ def _wait_and_emit(
         # Sleep but cap the wait to not overshoot the deadline.
         remaining = deadline - time.time()
         time.sleep(min(interval, max(remaining, 1)))
-
-
-def cmd_continue(args: argparse.Namespace) -> None:
-    job_id = _job_id_arg(args)
-    body: dict[str, Any] = {
-        "prompt": args.prompt,
-        "model": args.model,
-    }
-    if args.engine:
-        body["engine"] = args.engine
-    if args.generation_model:
-        body["generation_model"] = args.generation_model
-    if args.file_ids:
-        body["file_ids"] = args.file_ids
-
-    resp = _submit(args, f"/jobs/{job_id}/steps", body)
-    data = _normalize_job(_data(resp))
-    log(f"continue step accepted for job {job_id}")
-
-    # Record this iteration (same job_id, new prompt).
-    entries = _load_history()
-    for e in entries:
-        if e.get("job_id") == job_id or e.get("game_id") == job_id:
-            e["job_id"] = job_id
-            e.setdefault("game_id", job_id)
-            iterations = e.setdefault("iterations", [])
-            iterations.append({
-                "prompt": args.prompt,
-                "model": args.model,
-                "generation_model": args.generation_model,
-                "step_id": data.get("step_id"),
-                "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-            })
-            e["last_status"] = "processing"
-            platform_url = (data.get("meta") or {}).get("platform_url")
-            if platform_url:
-                e["platform_url"] = platform_url
-            break
-    _save_history(entries)
-
-    if args.wait:
-        _wait_and_emit(
-            job_id,
-            interval=args.interval,
-            timeout=args.timeout,
-            initial_payload=data,
-        )
-    else:
-        emit({"ok": True, "data": data})
 
 
 def cmd_upload(args: argparse.Namespace) -> None:
@@ -645,7 +654,7 @@ def build_parser() -> argparse.ArgumentParser:
                    help=f"Polling interval in seconds (default: {DEFAULT_POLL_INTERVAL_SECONDS}).")
     c.add_argument("--timeout", type=int, default=DEFAULT_POLL_TIMEOUT_SECONDS,
                    help=f"Polling timeout in seconds (default: {DEFAULT_POLL_TIMEOUT_SECONDS}).")
-    c.set_defaults(func=cmd_create)
+    c.set_defaults(func=cmd_submit)
 
     # status
     s = sub.add_parser("status", help="One-shot status check for a job.")
@@ -667,7 +676,7 @@ def build_parser() -> argparse.ArgumentParser:
     co.add_argument("--wait", action="store_true")
     co.add_argument("--interval", type=int, default=DEFAULT_POLL_INTERVAL_SECONDS)
     co.add_argument("--timeout", type=int, default=DEFAULT_POLL_TIMEOUT_SECONDS)
-    co.set_defaults(func=cmd_continue)
+    co.set_defaults(func=cmd_submit)
 
     # upload
     u = sub.add_parser("upload", help="Upload a local file and return its file_id.")

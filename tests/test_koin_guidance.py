@@ -61,7 +61,6 @@ class CliTestCase(TestCase):
         return json.loads(output.getvalue())
 
 
-
 class KoinGuidanceTests(CliTestCase):
     def test_legacy_create_syntax_and_history(self):
         self.http.return_value = accepted()

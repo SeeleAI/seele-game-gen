@@ -49,7 +49,9 @@ Files can be up to 25 MiB.
 
 Starting and changing projects spends Koin from the user's Seele account. Existing account auto top-up settings still apply. When the user cares about cost, show `get_koin_balance` first. There is no price estimate for projects, so don't invent one.
 
-Choose a new UUID as `operation_id` for each intentional creation, continuation or media generation. Keep the same ID and inputs when checking a retry. On an uncertain outcome, check the existing project or generation first. Do not switch clients or start a replacement.
+Before each new creation, change or media generation, choose a fresh UUID as `operation_id`. Keep it with the original tool and exact inputs, including file IDs, model and project ID. Use the same connection and API key throughout. A different key or UUID can start a separate paid request. Never replay a request after the seven-day deduplication window.
+
+If a response is lost, malformed or uncertain, only retry reads. Use `get_project`, `list_projects` or `get_generation` to check existing work. If you cannot confirm the outcome, explain that it may already have started and stop. Never submit a replacement automatically. If `already_started` is true, check current progress before reporting the result.
 
 Call `create_project` with the agreed prompt and engine. It returns at once. Tell the user:
 
@@ -93,16 +95,22 @@ If a request could mean a new game or a change, ask which one before spending Ko
 - **3D models, characters and scenes:** use `create_project` without `engine`, and name a `generation_model` if the user wants a specific one.
 - **Art for a game that already exists:** use `continue_project`, so the asset lands in that project.
 
+## When Koin runs out
+
+1. On `INSUFFICIENT_KOIN`, pause and keep the returned operation ID, project ID and original inputs. Show the available balance, quote and shortfall when provided. Offer [manual top-up](https://www.seeles.ai/koin) and explain how to continue the same task.
+2. If the user only reports a top-up or asks to check it, use `get_koin_balance` when available. Never submit a paid request to check the balance. A paused project without a quote can still return the old top-up prompt. Ask whether to continue. Suggest more payment only if a known quote still exceeds the balance or a confirmed resume returns a fresh refusal.
+3. On `CONFIRM_RESUME`, ask whether to continue without suggesting payment. If several tasks are paused, ask which one to resume. Never resume all by default.
+4. When the user explicitly asks to continue a specific paused task, repeat the original tool with the same operation ID, identical inputs and `resume: true`. If the ID or inputs are missing or expired, explain why you cannot safely resume. If the user changes the request, confirm a new paid operation first.
+
 ## When something fails
 
 | Message contains | What to do |
 |---|---|
 | `UNAUTHORIZED` | The key is missing or revoked. Ask the user to create a new one and update the connection. |
 | `SUBSCRIPTION_REQUIRED` | Say which option needs a paid plan. Ask before switching to a free one. |
-| `JOB_ALREADY_PROCESSING` | Wait until the project has finished, then try again. |
-| `INSUFFICIENT_KOIN` | Pause. Show the available balance, quote and shortfall when provided. Offer [manual top-up](https://www.seeles.ai/koin). Keep the project, original arguments and returned operation ID. Wait until the user explicitly asks to continue, then repeat the same tool with that ID and `resume: true`. |
-| `CONFIRM_RESUME` | The balance covers the quote. Ask whether to continue using the original operation ID and arguments. Do not suggest another payment. |
-| `BILLING_PREFREEZE_REJECTED`, `BILLING_STATUS_UNKNOWN`, `OPERATION_PENDING`, or `retryable: false` | Check the original status. Never assume the user needs to pay or retry automatically. |
+| `JOB_ALREADY_PROCESSING` | Check the current step. Confirm the change is still needed before submitting anything else. |
+| `INSUFFICIENT_KOIN`, `CONFIRM_RESUME` | Follow [When Koin runs out](#when-koin-runs-out). |
+| `BILLING_PREFREEZE_REJECTED`, `BILLING_STATUS_UNKNOWN`, `OPERATION_PENDING`, `SUBMISSION_STATUS_UNKNOWN`, or `retryable: false` | Check the original status. Never assume the user needs to pay or retry automatically. |
 | `RATE_LIMITED` | Wait a minute. |
 | `UPSTREAM_…` | Check the original operation. Only retry read-only requests automatically. |
 
@@ -110,19 +118,19 @@ For anything else, show the user the message instead of guessing.
 
 ## Without MCP
 
-Pass the same operation UUID with `--operation-id` on create or continue. After an insufficient balance response and explicit user confirmation, repeat the original command with its operation ID and add `--resume`. Never use a second create command with a new ID to resume.
+Pass the operation UUID with `--operation-id` on create or continue. Legacy commands without an ID deduplicate identical inputs for only 120 seconds. After an insufficient balance response and explicit user confirmation, repeat the original command with its operation ID and add `--resume`. Never use a second create command with a new ID to resume.
 
 The Python client needs Python 3 and `SEELE_API_KEY`. Every command prints one JSON object to stdout and progress to stderr.
 
 | Instead of | Run |
 |---|---|
-| `create_project` | `python scripts/seele_client.py create --prompt "<text>" --engine threejs --wait` |
+| `create_project` | `python scripts/seele_client.py create --operation-id "<uuid>" --prompt "<text>" --engine threejs --wait` |
 | `get_project` | `python scripts/seele_client.py status <job_id>`, or `wait <job_id>` to block until it ends |
-| `continue_project` | `python scripts/seele_client.py continue <job_id> --prompt "<change>" --wait` |
+| `continue_project` | `python scripts/seele_client.py continue <job_id> --operation-id "<new_uuid>" --prompt "<change>" --wait` |
 | `create_file_upload` | `python scripts/seele_client.py upload <path>`, then pass `--file-ids <id1,id2>` |
 | `list_projects` | `python scripts/seele_client.py recent`, which lists only jobs started from this folder |
 
-`create` and `continue` also accept `--model`, `--generation-model`, `--interval` and `--timeout`. A `timeout` result means the client stopped waiting; the job is still running, so call `wait` again.
+`create` and `continue` also accept `--model`, `--generation-model`, `--interval` and `--timeout`. After a polling timeout or read error with a known job ID, use `status` or `wait` for that job. If the initial submission is uncertain and no job ID is available, check the workspace. Local history may be incomplete.
 
 The client cannot read the Koin balance, stop a project, or generate a single image or video.
 
