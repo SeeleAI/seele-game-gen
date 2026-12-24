@@ -24,6 +24,7 @@ import argparse
 import json
 import mimetypes
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -303,6 +304,42 @@ def _job_id_arg(args: argparse.Namespace) -> str:
 # Commands
 # ---------------------------------------------------------------------------
 
+def _submit(args: argparse.Namespace, path: str, body: dict) -> dict:
+    """Only the jobs API gets the client marker and the optional retry identity."""
+    headers = {"X-Seele-Client": "seele-mcp"}
+    if args.operation_id:
+        if not re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", args.operation_id):
+            fail("INVALID_OPERATION_ID", "Use a UUID for the operation ID.", exit_code=2)
+        headers["Idempotency-Key"] = args.operation_id
+    if args.resume:
+        if not args.operation_id:
+            fail("INVALID_OPERATION_ID", "Resume requires the original operation ID.", exit_code=2)
+        body["resume"] = True
+    try:
+        return _request("POST", path, json_body=body, extra_headers=headers)
+    except ApiError as exc:
+        error = {"code": exc.code, "message": exc.message}
+        detail = exc.body.get("error") if isinstance(exc.body, dict) else None
+        if isinstance(detail, dict):
+            for field in ("project_id", "operation_id", "retryable"):
+                if field in detail:
+                    error[field] = detail[field]
+            if exc.code == "INSUFFICIENT_KOIN":
+                for field in ("balance", "required_koin", "shortfall_koin", "action", "action_url"):
+                    if field in detail:
+                        error[field] = detail[field]
+        if exc.code in ERROR_GUIDANCE:
+            error["guidance"] = ERROR_GUIDANCE[exc.code]
+        if exc.code in {"JOB_ALREADY_PROCESSING", "GAME_ALREADY_PROCESSING"}:
+            error["guidance"] = "Check the original project before sending another step."
+        if args.operation_id:
+            error.setdefault("operation_id", args.operation_id)
+        if exc.status == 0 or exc.status >= 500 or exc.code == "INSUFFICIENT_KOIN":
+            error["retryable"] = False
+        emit({"ok": False, "error": error})
+        sys.exit(2)
+
+
 def cmd_create(args: argparse.Namespace) -> None:
     body: dict[str, Any] = {
         "prompt": args.prompt,
@@ -315,11 +352,7 @@ def cmd_create(args: argparse.Namespace) -> None:
     if args.file_ids:
         body["file_ids"] = args.file_ids
 
-    try:
-        resp = _request("POST", "/jobs", json_body=body)
-    except ApiError as e:
-        fail(e.code, e.message, exit_code=2)
-
+    resp = _submit(args, "/jobs", body)
     data = _normalize_job(_data(resp))
     job_id = data.get("job_id")
     if not job_id:
@@ -464,20 +497,7 @@ def cmd_continue(args: argparse.Namespace) -> None:
     if args.file_ids:
         body["file_ids"] = args.file_ids
 
-    try:
-        resp = _request("POST", f"/jobs/{job_id}/steps", json_body=body)
-    except ApiError as e:
-        # 409 deserves a clearer hint for agents.
-        if e.code in {"JOB_ALREADY_PROCESSING", "GAME_ALREADY_PROCESSING"}:
-            fail(
-                e.code, e.message, exit_code=2,
-                hint=(
-                    "Call `seele_client.py wait "
-                    f"{job_id}` first, then retry continue once finished."
-                ),
-            )
-        fail(e.code, e.message, exit_code=2)
-
+    resp = _submit(args, f"/jobs/{job_id}/steps", body)
     data = _normalize_job(_data(resp))
     log(f"continue step accepted for job {job_id}")
 
@@ -591,6 +611,9 @@ def _parse_file_ids(val: str | None) -> list[str]:
 
 
 def _add_common_generation_args(parser: argparse.ArgumentParser, *, include_engine: bool) -> None:
+    parser.add_argument("--operation-id", help="Stable UUID for this request, reused on retries.")
+    parser.add_argument("--resume", action="store_true",
+                        help="Resume the original paused request after explicit user confirmation.")
     parser.add_argument("--model", default=DEFAULT_MODEL, choices=MODEL_CHOICES,
                         help=f"Seele model (default: {DEFAULT_MODEL}).")
     if include_engine:

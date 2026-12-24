@@ -47,7 +47,9 @@ Files can be up to 25 MiB.
 
 ## 2. Start the project
 
-Starting and changing projects spends Koin from the user's Seele account. When the user cares about cost, show `get_koin_balance` first. There is no price estimate for projects, so don't invent one.
+Starting and changing projects spends Koin from the user's Seele account. Existing account auto top-up settings still apply. When the user cares about cost, show `get_koin_balance` first. There is no price estimate for projects, so don't invent one.
+
+Choose a new UUID as `operation_id` for each intentional creation, continuation or media generation. Keep the same ID and inputs when checking a retry. On an uncertain outcome, check the existing project or generation first. Do not switch clients or start a replacement.
 
 Call `create_project` with the agreed prompt and engine. It returns at once. Tell the user:
 
@@ -87,7 +89,7 @@ If a request could mean a new game or a change, ask which one before spending Ko
 
 ## Images, videos and 3D assets
 
-- **One image or video:** call `list_generation_models` to pick a model and see its sizes and durations, then `generate_media`. If the status is `queued` or `processing`, use `get_generation`.
+- **One image or video:** call `list_generation_models` to pick a model and see its sizes and durations, then `generate_media`. If the status is `queued` or `processing`, use `get_generation`. On `billing_failed`, stop polling and show the original generation ID and error. Do not resubmit.
 - **3D models, characters and scenes:** use `create_project` without `engine`, and name a `generation_model` if the user wants a specific one.
 - **Art for a game that already exists:** use `continue_project`, so the asset lands in that project.
 
@@ -98,13 +100,17 @@ If a request could mean a new game or a change, ask which one before spending Ko
 | `UNAUTHORIZED` | The key is missing or revoked. Ask the user to create a new one and update the connection. |
 | `SUBSCRIPTION_REQUIRED` | Say which option needs a paid plan. Ask before switching to a free one. |
 | `JOB_ALREADY_PROCESSING` | Wait until the project has finished, then try again. |
-| `BILLING_PREFREEZE_REJECTED` | Koin could not be reserved and nothing was made. Check the balance. |
+| `INSUFFICIENT_KOIN` | Pause. Show the available balance, quote and shortfall when provided. Offer [manual top-up](https://www.seeles.ai/koin). Keep the project, original arguments and returned operation ID. Wait until the user explicitly asks to continue, then repeat the same tool with that ID and `resume: true`. |
+| `CONFIRM_RESUME` | The balance covers the quote. Ask whether to continue using the original operation ID and arguments. Do not suggest another payment. |
+| `BILLING_PREFREEZE_REJECTED`, `BILLING_STATUS_UNKNOWN`, `OPERATION_PENDING`, or `retryable: false` | Check the original status. Never assume the user needs to pay or retry automatically. |
 | `RATE_LIMITED` | Wait a minute. |
-| `UPSTREAM_…` | Wait a moment and retry once. Before retrying `create_project`, check `list_projects` so you don't start it twice. |
+| `UPSTREAM_…` | Check the original operation. Only retry read-only requests automatically. |
 
 For anything else, show the user the message instead of guessing.
 
 ## Without MCP
+
+Pass the same operation UUID with `--operation-id` on create or continue. After an insufficient balance response and explicit user confirmation, repeat the original command with its operation ID and add `--resume`. Never use a second create command with a new ID to resume.
 
 The Python client needs Python 3 and `SEELE_API_KEY`. Every command prints one JSON object to stdout and progress to stderr.
 
