@@ -8,8 +8,6 @@
 
 Seele MCP conecta tu agente de programación de IA con la plataforma de desarrollo de juegos de Seele. Los desarrolladores independientes y los estudios pequeños pueden crear mecánicas, generar recursos y pulir el mismo proyecto en la nube antes del lanzamiento.
 
-**Three.js · Unity · Unreal Engine** · [Apache-2.0](LICENSE)
-
 [Sitio de Seele MCP](https://www.seeles.ai/mcp/es) · [Obtener una clave API](https://www.seeles.ai/seele-api) · [API](https://www.seeles.ai/docs/api) · [Guía de actualización](docs/clients.md#updates)
 
 ## Juego destacado

@@ -8,8 +8,6 @@
 
 Seele MCP 将你常用的 AI 编程助手接入 Seele 游戏开发平台。独立开发者和小型工作室可以在同一个云端项目中设计玩法、生成素材、打磨操作手感，为游戏发行做准备。
 
-**Three.js · Unity · Unreal Engine** · [Apache-2.0](LICENSE)
-
 [Seele MCP 官网](https://www.seeles.ai/mcp/zh) · [获取 API Key](https://www.seeles.ai/seele-api) · [API](https://www.seeles.ai/docs/api) · [更新指南](docs/clients.md#updates)
 
 ## 作品展示

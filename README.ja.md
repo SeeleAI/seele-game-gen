@@ -8,8 +8,6 @@
 
 Seele MCP は、AI コーディングエージェントとゲーム開発プラットフォームの Seele をつなぎます。個人開発者や小規模なスタジオが、同じクラウドプロジェクトでゲームの仕組みを作り、素材を生成し、リリースに向けて操作感を磨けます。
 
-**Three.js · Unity · Unreal Engine** · [Apache-2.0](LICENSE)
-
 [Seele MCP 公式サイト](https://www.seeles.ai/mcp/ja) · [API キーを取得](https://www.seeles.ai/seele-api) · [API](https://www.seeles.ai/docs/api) · [更新方法](docs/clients.md#updates)
 
 ## 注目の作品
