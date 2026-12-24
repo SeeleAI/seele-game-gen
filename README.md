@@ -110,6 +110,18 @@ The plugins above already include the skill. For other agents, add it next to th
 npx skills add SeeleAI/seele-mcp
 ```
 
+## Upgrade
+
+Keep your existing API key and connection settings.
+
+| Installation | How to update |
+|---|---|
+| [Claude Code](https://code.claude.com/docs/en/plugins/install) | Run `claude plugin marketplace update seele` and `claude plugin update seele@seele`, then run `/reload-plugins` in Claude Code. |
+| [Codex](https://developers.openai.com/plugins/build/plugins) | Run `codex plugin marketplace upgrade seele` and start a new session. |
+| [Standalone skill](https://github.com/vercel-labs/skills/blob/main/docs/commands.md) | Run `npx skills update seele-game-gen` in the installation scope. |
+| Git checkout | Run `git pull --ff-only` on the default branch. |
+| Remote MCP only | Reconnect if the client has cached the old tool definitions. |
+
 ## Try it
 
 > Make a 2D neon dodge game I can play in the browser.
@@ -141,8 +153,12 @@ A project usually takes between 2 and 30 minutes. The agent gives you a link whe
 
 ```bash
 export SEELE_API_KEY="c4a_sk_..."
-python scripts/seele_client.py create --prompt "A 2D asteroid dodging game" --engine threejs --wait
+# Generate this ID once for a new request. Keep it for the same task.
+operation_id=$(python -c 'import uuid; print(uuid.uuid4())')
+python scripts/seele_client.py create --operation-id "$operation_id" --prompt "A 2D asteroid dodging game" --engine threejs --wait
 ```
+
+If a request pauses for insufficient Koin, keep the original command. After topping up, run it with the same ID and inputs plus `--resume` only when you want to continue. If a submission times out, check your workspace before taking further action. To check an accepted job, use `python scripts/seele_client.py status <job_id>`.
 
 ## Links
 
