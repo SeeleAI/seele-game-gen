@@ -1,5 +1,7 @@
 # Connect and update Seele
 
+For the ChatGPT directory integration and its deployment requirements, see the [ChatGPT guide](chatgpt.md).
+
 Use one connection per client. The [quick start](../README.md#quick-start) covers Claude Code, Codex and Cursor. The plugins include the [skill](../SKILL.md), which guides the agent through creation and iteration. A remote MCP connection provides the tools directly.
 
 [Create a key](https://www.seeles.ai/seele-api) and save it privately. For clients that read `SEELE_API_KEY`, supply it to the process that starts your agent. For a temporary Bash session you can use a hidden prompt.

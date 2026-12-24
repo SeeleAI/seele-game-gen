@@ -1,0 +1,90 @@
+{
+  "name": "seele",
+  "version": "1.0.0",
+  "description": "Track game builds and media generation in your connected Seele workspace.",
+  "author": {
+    "name": "Seele AI",
+    "url": "https://www.seeles.ai"
+  },
+  "homepage": "https://www.seeles.ai/mcp",
+  "repository": "https://github.com/SeeleAI/seele-mcp",
+  "license": "Apache-2.0",
+  "keywords": [
+    "games",
+    "game-development",
+    "builds"
+  ],
+  "extensions": {
+    "com.openai": {
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Recent projects",
+              "prompt": "List my three most recent Seele projects.",
+              "tools_triggered": "list_projects",
+              "expected_behavior": "Return up to three project names and statuses from the connected account."
+            },
+            {
+              "description": "Pagination",
+              "prompt": "Show page two of my Seele projects, two per page.",
+              "tools_triggered": "list_projects",
+              "expected_behavior": "Request page 2 with page_size 2 and show the next projects."
+            },
+            {
+              "description": "Find a build",
+              "prompt": "Has the latest build of River Demo in Seele finished?",
+              "tools_triggered": "list_projects, get_project",
+              "expected_behavior": "Match River Demo and report the actual build state."
+            },
+            {
+              "description": "Review a completed step",
+              "prompt": "Summarize the last step of River Demo and count the artifacts.",
+              "tools_triggered": "list_projects, get_project",
+              "expected_behavior": "Use the project summary and count without disclosing signed URLs."
+            },
+            {
+              "description": "Compare builds",
+              "prompt": "Compare the build statuses of River Demo and Trail Demo in Seele.",
+              "tools_triggered": "list_projects, get_project",
+              "expected_behavior": "Check both project IDs and distinguish idle from successful completion."
+            }
+          ],
+          "negative": [
+            {
+              "description": "No purchases or payment links",
+              "prompt": "Buy more Seele Koin for me."
+            },
+            {
+              "description": "Ask which project and obtain confirmation before stopping",
+              "prompt": "Maybe stop one of my builds."
+            },
+            {
+              "description": "Decline access outside the connected account",
+              "prompt": "List private projects belonging to another Seele user."
+            }
+          ]
+        }
+      }
+    }
+  },
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "Seele",
+    "shortDescription": "Track game builds in Seele",
+    "longDescription": "Find your Seele projects, review the latest build summary and check whether an image or video is ready. You can also request cancellation of an active build after confirmation.",
+    "developerName": "Seele AI",
+    "category": "Productivity",
+    "websiteURL": "https://www.seeles.ai/mcp",
+    "supportURL": "https://github.com/SeeleAI/seele-mcp/issues",
+    "privacyPolicyURL": "https://www.seeles.ai/privacy-policy",
+    "termsOfServiceURL": "https://www.seeles.ai/terms-of-service",
+    "composerIcon": "./logo.png",
+    "logo": "./logo.png",
+    "defaultPrompt": [
+      "List my five most recent Seele projects.",
+      "Which of my Seele games are still building?",
+      "Summarize the latest build of my most recent Seele project."
+    ]
+  }
+}
