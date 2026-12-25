@@ -1,0 +1,42 @@
+name: Claude directory
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master, feature/claude-directory]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Test the CLI and both plugin distributions
+        run: python3 -B -m unittest discover -s tests
+      - name: Check the directory bundle and legacy marketplace separately
+        env:
+          CLAUDE_CONFIG_DIR: ${{ runner.temp }}/claude-profile
+          CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1"
+        run: |
+          validate() {
+            npx --yes @anthropic-ai/claude-code@2.1.358 plugin validate --json "$@" > "$RUNNER_TEMP/report.json" || {
+              cat "$RUNNER_TEMP/report.json"
+              return 1
+            }
+          }
+          check_plugin() {
+            jq -e --arg skill "$1" --arg url "$2" '
+              .success and .provides.skills == [$skill] and
+              .provides.mcpServers == [{name: "seele", type: "http", target: $url}]
+            ' "$RUNNER_TEMP/report.json"
+          }
+          validate --strict --profile directory ./claude
+          check_plugin seele:project-status https://openapi.seeles.ai/mcp/claude
+          validate .
+          check_plugin seele:seele-game-gen https://openapi.seeles.ai/mcp

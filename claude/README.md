@@ -1,23 +1,27 @@
-# Seele for Claude
+# Seele Projects for Claude
 
-Follow your Seele game projects from Claude. Check your balance, inspect a build and open the project in Seele. With game creation enabled for your connection, you can start a playable game and request changes to the same project.
+Check the status of games in your Seele account without leaving Claude. See which projects are running, review the latest build and find out how much Koin you have left.
+
+This plugin is **read-only**. It cannot create, edit or stop projects, upload files, generate media or spend Koin. Viewing a project does not start a job.
 
 ## Connect
 
-Connect Seele in Claude and sign in on the Seele website. Review the account and permissions before approving. This plugin uses OAuth at `https://openapi.seeles.ai/mcp/claude`. Never share a key or token in chat. You can remove the connection in your Seele account settings.
+Select Seele Projects in the Claude directory once available. Choose **Connect**, sign in to Seele and review the permissions before allowing access. Use the account that owns your projects. No API key is required.
 
-Use one Seele connection per session. If you already use the API key plugin from Seele's marketplace, disable it before testing this version to avoid duplicate tools. You can switch back without deleting the key.
+[OAuth setup, permissions and troubleshooting](OAUTH.md) explains how to connect, check your account and revoke access. If you already use the Seele API key plugin, keep the two connections in separate sessions to avoid duplicate tools.
 
-## Try it
+## Try these requests
 
-- “Show my recent Seele projects and check the latest build.”
-- “How much Koin do I have left?”
-- With generation enabled, “Build a 2D platformer where the player jumps between moving islands.”
+- “Show my three most recent Seele projects and their status.”
+- “Check my latest Seele build and show the project link and any available files.”
+- “How much Koin do I have left in Seele?”
 
-## Costs and data
+| Tool | What it returns |
+| --- | --- |
+| `list_projects` | Project names, IDs, status and links |
+| `get_project` | Progress or the latest result, including available files and Koin used when reported |
+| `get_koin_balance` | Remaining Koin in your account |
 
-Reading status or balance does not start a paid job. Creating or changing a game spends Koin. Prices vary and your account's auto top-up may charge your payment method. Review the exact request in the browser you used to connect before authorizing a paid action. Approval expires after ten minutes. Stopping work may leave Koin already spent.
-
-Seele receives your tool inputs, including prompts, project identifiers and any references you choose to upload. Projects are stored in your Seele account. Only upload files you have permission to share. This plugin does not offer standalone media generation.
+An older project may have a summary but no files that can be matched to its latest step. Open the project in Seele to inspect it. A finished status alone does not confirm a playable build.
 
 [Privacy](https://www.seeles.ai/privacy-policy) · [Terms](https://www.seeles.ai/terms-of-service) · [Support](https://github.com/SeeleAI/seele-mcp/issues) · [License](LICENSE)

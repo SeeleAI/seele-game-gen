@@ -1,22 +1,20 @@
 {
   "name": "seele",
-  "displayName": "Seele",
+  "displayName": "Seele Projects",
   "version": "1.0.0",
-  "description": "Check Seele projects and Koin balance, then build and revise playable games when generation is enabled.",
+  "description": "View your Seele game projects, check build progress and available files, and look up your Koin balance. Read-only access via OAuth.",
   "author": {
     "name": "Seele AI",
     "url": "https://www.seeles.ai"
   },
-  "homepage": "https://www.seeles.ai/mcp",
+  "homepage": "https://github.com/SeeleAI/seele-mcp/blob/master/claude/OAUTH.md",
   "repository": "https://github.com/SeeleAI/seele-mcp",
   "license": "Apache-2.0",
   "keywords": [
-    "game",
     "game-development",
-    "threejs",
-    "unity",
-    "unreal",
-    "3d",
+    "project-status",
+    "builds",
+    "koin",
     "mcp"
   ],
   "privacyPolicyUrl": "https://www.seeles.ai/privacy-policy",

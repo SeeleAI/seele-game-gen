@@ -26,10 +26,23 @@ Contributions are covered by the [Apache License 2.0](LICENSE). See [NOTICE](NOT
 
 ## Claude directory release
 
-The repository root remains the API key plugin and marketplace. Submit only the
-`claude` folder as the OAuth bundle, pinned to a reviewed release tag. Keep its
-version independent. Use Claude Code 2.1.358 or later to run
-`claude plugin validate --strict --profile directory ./claude` and load it with
-`claude --plugin-dir ./claude` in an isolated profile. Run the Python tests above.
-Do not publish before verifying the production OAuth resource, granted tools,
-browser approval and billing behavior, and completing the directory policy review.
+Submit only [claude/](claude/) as the read-only OAuth bundle. The repository
+root is the existing API key plugin. Keep its marketplace, skill and endpoint
+independent. The [OAuth guide](claude/OAUTH.md) ships inside the bundle.
+The directory homepage points to that guide on master, so verify the link
+after merge and before publication.
+
+Run the Python tests above and the same validator version as CI.
+
+```sh
+npx --yes @anthropic-ai/claude-code@2.1.358 plugin validate --strict --profile directory ./claude
+npx --yes @anthropic-ai/claude-code@2.1.358 plugin validate .
+```
+
+The directory must expose only `seele:project-status` at `/mcp/claude`.
+The root marketplace must still expose only `seele:seele-game-gen` at `/mcp`.
+CI checks both without user credentials or live tool calls.
+
+Before publishing, verify production OAuth, the three read tools, refresh and
+revocation in an isolated account. Check the legacy plugin separately. Validate
+the reviewed release tag in the directory portal and complete its policy review.
