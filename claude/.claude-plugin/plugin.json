@@ -1,0 +1,29 @@
+{
+  "name": "seele",
+  "displayName": "Seele",
+  "version": "1.0.0",
+  "description": "Check Seele projects and Koin balance, then build and revise playable games when generation is enabled.",
+  "author": {
+    "name": "Seele AI",
+    "url": "https://www.seeles.ai"
+  },
+  "homepage": "https://www.seeles.ai/mcp",
+  "repository": "https://github.com/SeeleAI/seele-mcp",
+  "license": "Apache-2.0",
+  "keywords": [
+    "game",
+    "game-development",
+    "threejs",
+    "unity",
+    "unreal",
+    "3d",
+    "mcp"
+  ],
+  "privacyPolicyUrl": "https://www.seeles.ai/privacy-policy",
+  "mcpServers": {
+    "seele": {
+      "type": "http",
+      "url": "https://openapi.seeles.ai/mcp/claude"
+    }
+  }
+}

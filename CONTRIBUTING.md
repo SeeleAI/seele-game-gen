@@ -23,3 +23,13 @@ python3 -B scripts/seele_client.py --help
 When the checkout includes `tests/`, run `python3 -B -m unittest discover -s tests`. Mock network calls and use temporary files for job history. For docs, preview the rendered Markdown, follow relative links and check narrow screens.
 
 Contributions are covered by the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for attribution.
+
+## Claude directory release
+
+The repository root remains the API key plugin and marketplace. Submit only the
+`claude` folder as the OAuth bundle, pinned to a reviewed release tag. Keep its
+version independent. Use Claude Code 2.1.358 or later to run
+`claude plugin validate --strict --profile directory ./claude` and load it with
+`claude --plugin-dir ./claude` in an isolated profile. Run the Python tests above.
+Do not publish before verifying the production OAuth resource, granted tools,
+browser approval and billing behavior, and completing the directory policy review.
