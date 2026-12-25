@@ -5,16 +5,16 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 root = Path(__file__).resolve().parent
 plugin = root / "plugin"
-origin = json.loads((root / "wrangler.jsonc").read_text())["vars"]
+origin = "https://openapi.seeles.ai"
 server = json.loads((plugin / ".mcp.json").read_text())["mcpServers"]["seele"]
 auth = server["extensions"]["com.openai"]["auth"]
-if origin["PREPAID_ONLY"] != "false":
-    raise ValueError("Review the listing and test cases before enabling builds")
-if server["url"] != origin["ORIGIN"] + "/mcp" or auth["type"] != "oauth":
+if auth["client"]["mode"] != "dcr" or auth["baseScopes"] != ["seele"]:
+    raise ValueError("Check the OAuth client and scopes")
+if server["url"] != origin + "/mcp/chatgpt" or auth["type"] != "oauth":
     raise ValueError("Check the public MCP endpoint and OAuth configuration")
 for key, path in [("authorizationUrl", "/authorize"), ("tokenUrl", "/oauth/token"),
                   ("registrationUrl", "/oauth/register")]:
-    if auth[key] != origin["ORIGIN"] + path:
+    if auth[key] != origin + path:
         raise ValueError(key)
 manifest = json.loads((plugin / ".codex-plugin/plugin.json").read_text())
 cases = manifest["extensions"]["com.openai"]["review"]["test_cases"]
