@@ -23,3 +23,26 @@ python3 -B scripts/seele_client.py --help
 When the checkout includes `tests/`, run `python3 -B -m unittest discover -s tests`. Mock network calls and use temporary files for job history. For docs, preview the rendered Markdown, follow relative links and check narrow screens.
 
 Contributions are covered by the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for attribution.
+
+## Claude directory release
+
+Submit only [claude/](claude/) as the read-only OAuth bundle. The repository
+root is the existing API key plugin. Keep its marketplace, skill and endpoint
+independent. The [OAuth guide](claude/OAUTH.md) ships inside the bundle.
+The directory homepage points to that guide on master, so verify the link
+after merge and before publication.
+
+Run the Python tests above and the same validator version as CI.
+
+```sh
+npx --yes @anthropic-ai/claude-code@2.1.358 plugin validate --strict --profile directory ./claude
+npx --yes @anthropic-ai/claude-code@2.1.358 plugin validate .
+```
+
+The directory must expose only `seele:project-status` at `/mcp/claude`.
+The root marketplace must still expose only `seele:seele-game-gen` at `/mcp`.
+CI checks both without user credentials or live tool calls.
+
+Before publishing, verify production OAuth, the three read tools, refresh and
+revocation in an isolated account. Check the legacy plugin separately. Validate
+the reviewed release tag in the directory portal and complete its policy review.
