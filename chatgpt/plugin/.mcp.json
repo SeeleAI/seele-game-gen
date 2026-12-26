@@ -1,0 +1,25 @@
+{
+  "mcpServers": {
+    "seele": {
+      "url": "https://openapi.seeles.ai/mcp/chatgpt",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "authorizationUrl": "https://openapi.seeles.ai/authorize",
+            "tokenUrl": "https://openapi.seeles.ai/oauth/token",
+            "registrationUrl": "https://openapi.seeles.ai/oauth/register",
+            "client": {
+              "mode": "dcr"
+            },
+            "baseScopes": [
+              "chatgpt:read",
+              "chatgpt:stop",
+              "offline_access"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

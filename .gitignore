@@ -5,3 +5,5 @@
 # Python cache
 __pycache__/
 *.py[cod]
+
+/chatgpt/dist/
