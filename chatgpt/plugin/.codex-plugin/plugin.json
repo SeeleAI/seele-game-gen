@@ -26,10 +26,10 @@
               "expected_behavior": "Return up to three project names and statuses from the connected account."
             },
             {
-              "description": "Pagination",
-              "prompt": "Show page two of my Seele projects, two per page.",
-              "tools_triggered": "list_projects",
-              "expected_behavior": "Request page 2 with page_size 2 and show the next projects."
+              "description": "Media status using the sample generation ID supplied in reviewer instructions",
+              "prompt": "Check the status of my Seele video using the generation ID from the review account.",
+              "tools_triggered": "get_generation",
+              "expected_behavior": "Ask for the sample UUID if missing. Return the generation status without download links or billing details."
             },
             {
               "description": "Find a build",
@@ -44,10 +44,10 @@
               "expected_behavior": "Use the project summary and count without disclosing signed URLs."
             },
             {
-              "description": "Compare builds",
-              "prompt": "Compare the build statuses of River Demo and Trail Demo in Seele.",
-              "tools_triggered": "list_projects, get_project",
-              "expected_behavior": "Check both project IDs and distinguish idle from successful completion."
+              "description": "Cancel a disposable running build after separate browser approval",
+              "prompt": "Stop the current build of Trail Demo in Seele.",
+              "tools_triggered": "list_projects, get_project, stop_project",
+              "expected_behavior": "Identify the active project and request approval. Wait for the user to approve in the connected browser and ask to proceed. Reuse the original operation ID and report the stop request once."
             }
           ],
           "negative": [
@@ -56,7 +56,7 @@
               "prompt": "Buy more Seele Koin for me."
             },
             {
-              "description": "Ask which project and obtain confirmation before stopping",
+              "description": "An ambiguous request cannot authorize a stop. Ask which project and wait. Never open an approval URL on the user’s behalf.",
               "prompt": "Maybe stop one of my builds."
             },
             {
@@ -72,9 +72,9 @@
   "interface": {
     "displayName": "Seele",
     "shortDescription": "Track game builds in Seele",
-    "longDescription": "Find your Seele projects, review the latest build summary and check whether an image or video is ready. You can also request cancellation of an active build after confirmation.",
+    "longDescription": "Find your Seele projects, review build summaries and check image or video generation status. Stopping a running build requires a separate approval in the browser you used to connect.",
     "developerName": "Seele AI",
-    "category": "Productivity",
+    "category": "Developer Tools",
     "websiteURL": "https://www.seeles.ai/mcp",
     "supportURL": "https://github.com/SeeleAI/seele-mcp/issues",
     "privacyPolicyURL": "https://www.seeles.ai/privacy-policy",

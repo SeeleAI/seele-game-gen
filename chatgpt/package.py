@@ -8,7 +8,9 @@ plugin = root / "plugin"
 origin = "https://openapi.seeles.ai"
 server = json.loads((plugin / ".mcp.json").read_text())["mcpServers"]["seele"]
 auth = server["extensions"]["com.openai"]["auth"]
-if auth["client"]["mode"] != "dcr" or auth["baseScopes"] != ["seele"]:
+if auth["client"] != {"mode": "dcr"} or auth["baseScopes"] != [
+    "chatgpt:read", "chatgpt:stop", "offline_access",
+]:
     raise ValueError("Check the OAuth client and scopes")
 if server["url"] != origin + "/mcp/chatgpt" or auth["type"] != "oauth":
     raise ValueError("Check the public MCP endpoint and OAuth configuration")

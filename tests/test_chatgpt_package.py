@@ -32,5 +32,5 @@ class ChatGPTDirectory(unittest.TestCase):
                 auth = server["extensions"]["com.openai"]["auth"]
                 self.assertEqual(auth["type"], "oauth")
                 self.assertEqual(auth["client"], {"mode": "dcr"})
-                self.assertEqual(auth["baseScopes"], ["seele"])
+                self.assertEqual(auth["baseScopes"], ["chatgpt:read", "chatgpt:stop", "offline_access"])
                 self.assertEqual(archive.read("logo.png")[:8], b"\x89PNG\r\n\x1a\n")
